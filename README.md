@@ -4,6 +4,8 @@ Ein kleines GUI-Werkzeug zum Sichern und Wiederherstellen der **ARK: Survival As
 
 Läuft unter **Windows und Linux**, Sicherungen sind zwischen beiden Systemen austauschbar.
 
+`Python 3.8+` · `tkinter` · `psutil` · Lizenz: [MIT](LICENSE)
+
 ![CCM Screenshot](screenshot.png)
 
 ---
@@ -245,10 +247,17 @@ kurzzeitig – das ist normal, es gibt noch keine Fortschrittsanzeige.
 
 ---
 
+## Lizenz
+
+MIT – siehe [LICENSE](LICENSE). Die Datei enthält den verbindlichen englischen
+Originaltext und eine deutsche Übersetzung.
+
+```
+MIT License · Copyright (c) 2026 zeitie
+```
+
 ## Hinweis
 
 Inoffizielles Hilfswerkzeug, nicht mit Studio Wildcard oder Snail Games verbunden.
+„ARK: Survival Ascended“ ist ein Markenzeichen der jeweiligen Rechteinhaber.
 Vor dem Wiederherstellen empfiehlt sich eine zusätzliche Sicherung des aktuellen Zustands.
-
-Es ist derzeit **keine Lizenz** hinterlegt – ohne `LICENSE`-Datei gilt standardmäßig
-„alle Rechte vorbehalten“.
