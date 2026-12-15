@@ -1,0 +1,1160 @@
+"""
+ARK ASA - Client Configuration Manager (CCM)
+==============================================
+
+Autor: [Dein Name]
+Datum: 2025-04-05
+Beschreibung:
+    Ein Python-basiertes GUI-Werkzeug zur Verwaltung von ARK Survival Ascended (ARK ASA) 
+    Client-Konfigurationen. Ermöglicht sichere Speicherung und Wiederherstellung von 
+    Spielständen, Konfigurationen, Maps und Mod-Settings über eine grafische Oberfläche.
+
+Funktionen:
+    - Sichern von ARK-Clientdateien (Maps, Konfigurationen, Charaktere, SaveGames, etc.)
+    - Wiederherstellen von Sicherungen in das ARK-ShooterGame-Verzeichnis
+    - Automatisches Speichern bei Client-Beendigung (nur nach Benutzerbestätigung)
+    - GUI mit Echtzeit-Monitoring (CPU, RAM) des ARK-Clients
+    - Verwaltung mehrerer benannter Sicherungen (CCM-SAVES)
+    - Starten und Überwachen des ARK-Clients (ArkAscended.exe)
+
+Verzeichnisstruktur:
+    CCM-Hauptverzeichnis/
+    ├── ccm.py               # Hauptprogramm (Windows und Linux)
+    ├── ccm.bat              # Startskript (Windows)
+    ├── ccm.sh               # Startskript (Linux, nutzt .venv)
+    ├── ccm.ini              # Konfiguration für BEIDE Systeme (siehe [SETUP])
+    ├── saves/               # CCM-Sicherungen (ZIP), relativ zum Skript
+    └── .venv/               # optional: virtuelle Python-Umgebung (Linux)
+
+Voraussetzungen:
+    - Python 3.8+ (empfohlen 3.11+), tkinter inklusive
+    - pip install psutil
+    - Windows: ccm.bat starten (setzt das Arbeitsverzeichnis korrekt)
+    - Linux:   ./ccm.sh  oder  python3 ccm.py
+
+ARK-ShooterGame-Verzeichnis:
+    ShooterGame/
+    ├── Binaries/Win64/ArkAscended.exe     → ARK-Client (ArkAscended.exe)
+    └── Saved/                             → Spielstände und Konfigurationen
+        ├── Config/                        → Konfigurationsdateien
+        ├── DinoExports/                   → Exportierte Dinos
+        ├── LocalProfiles/                 → Benutzerprofile
+        ├── SavedArksLocal/                → Maps und Charakterdaten
+        │   ├── Astraeos_WP/               → Astraeos Map
+        │   ├── Forglar/                   → Forglar Map
+        │   └── GameChar.arkcharactersetting   → Charakterdatei
+        └── SaveGames/                     → Mod-Daten
+
+Hinweis:
+    Dieses Skript ist für den Client-Nutzung konzipiert und nicht für Server-Administration.
+
+
+🔄 Dieses Skript:
+- nutzt `tkinter` für die GUI,
+- sichert relevante ARK-Verzeichnisse als ZIP-Datei,
+- stellt Sicherungen wieder her,
+- startet den ARK-Client,
+- zeigt CPU- und RAM-Nutzung des Clients an.
+- prüft beim Start, ob Sicherungen vorhanden sind – andernfalls wird eine „Initial“-Sicherung erstellt,
+- zeigt alle vorhandenen Sicherungen in einem Dropdown-Menü zur Auswahl,
+- überwacht den ARK-Client nach dem Start und bietet eine automatische Sicherung nach Spielende an,
+- stellt sicher, dass nur eine Instanz des Programms gleichzeitig läuft (Single-Instance-Lock).
+"""
+
+"""
+ ┌──────────────────────┬─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+ │ Funktion             │ Änderung                                                                                                                        │
+ ├──────────────────────┼─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
+ │ Single-Instance-Lock │ zweite Instanz wird blockiert (msvcrt unter Windows, fcntl unter Linux), Fehlerdialog                                           │
+ ├──────────────────────┼─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
+ │ Konfiguration        │ ccm.ini wird mit Defaults geladen, Warnung bei fehlender Datei; neuer [LAUNCH]-Abschnitt (method = steam)                       │
+ ├──────────────────────┼─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
+ │ Wiederherstellen     │ Jetzt sicher über Temp-Verzeichnis: ZIP wird zuerst extrahiert, dann Ordner gelöscht und Dateien verschoben; Fehlerdialog bei   │
+ │                      │ Fehlern statt abbruchempfindlichem extractall                                                                                   │
+ ├──────────────────────┼─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
+ │ ARK starten          │ Start-Methode per Konfigurationsdatei; steam via steam://rungameid/2399830 (Steam-URI, wie im Linux-Skript); proton/wine →      │
+ │                      │ Hinweisdialog „nur Linux“                                                                                                       │
+ ├──────────────────────┼─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
+ │ AutoSave             │ Thread-sicher: Dialog wird über root.after(0, ...) im Haupt-Thread gezeigt (verhindert Tk-Crash aus dem Monitoring-Thread)      │
+ ├──────────────────────┼─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
+ │ GUI                  │ Modernes Dark Theme mit Karten-Layout (Neue Sicherung / Vorhandene Sicherungen / ARK Client), Header, selbst erzeugte PNG-Icons │
+ │                      │ (ohne externe Dateien)                                                                                                          │
+ ├──────────────────────┼─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
+ │ Dropdown-Logik       │ Auswahl ersetzt das Datum durch heutig, setzt #N auf #1 zurück und erhöht den Zähler, falls der Name existiert                  │
+ ├──────────────────────┼─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
+ │ Ressourcen-Anzeige   │ Farbiger Lauf-Indikator (●/○), Liste sortiert, Fehlerbehandlung                                                                 │
+ ├──────────────────────┼─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
+ │ Kleineres            │ name.strip() beim Sichern, ARK_FILES-Konstante, create_initial_backup prüft Verzeichnis-Existenz                                │
+ └──────────────────────┴─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+
+ 3. ccm.ini um [LAUNCH] method = steam ergänzt (früher in ccm_linux.ini; die
+drei ccm_linux.*-Dateien liegen inzwischen unter _old/linux_legacy/).
+"""
+
+
+
+import os
+import sys
+import re
+import math
+import struct
+import zlib
+import shutil
+import zipfile
+import psutil
+import tkinter as tk
+from tkinter import messagebox
+from tkinter import ttk
+import subprocess
+import configparser
+import datetime
+import platform
+
+# ---------------------------------------------------------
+# Single-Instance-Schutz
+# ---------------------------------------------------------
+class _NoLock:
+    """Platzhalter, wenn die Sperrdatei nicht nutzbar ist (Programm läuft trotzdem)."""
+
+
+_NO_LOCK = _NoLock()
+
+
+def _lock_file_path():
+    """Sperrdatei plattformgerecht ablegen (Windows: %LOCALAPPDATA%)."""
+    if os.name == "nt":
+        base = os.environ.get("LOCALAPPDATA") or os.path.expanduser("~")
+        return os.path.join(base, "ark-ccm", "ccm.lock")
+    return os.path.join(os.path.expanduser("~"), ".local", "state", "ark-ccm", "ccm.lock")
+
+
+def _acquire_single_instance_lock():
+    lock_file = _lock_file_path()
+    fh = None
+    try:
+        os.makedirs(os.path.dirname(lock_file), exist_ok=True)
+        # Kein "w" (Truncate scheitert unter Windows an der Byte-0-Sperre der
+        # ersten Instanz) und kein "a+" (Append ignoriert seek(0)).
+        fd = os.open(lock_file, os.O_CREAT | os.O_RDWR, 0o644)
+        fh = os.fdopen(fd, "r+")
+        fh.seek(0)
+        if os.name == "nt":
+            import msvcrt
+            msvcrt.locking(fh.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError as e:
+        if fh is not None:
+            try:
+                fh.close()
+            except OSError:
+                pass
+            return None                 # Sperre belegt -> zweite Instanz
+        # Sperrverzeichnis nicht beschreibbar: ohne Schutz weiterlaufen,
+        # statt den Start zu verweigern.
+        print(f"Warnung: Sperrdatei nicht nutzbar ({e}) - kein Single-Instance-Schutz.", file=sys.stderr)
+        return _NO_LOCK
+
+    try:                                # PID nur notieren, Sperre bleibt bestehen
+        fh.seek(0)
+        fh.write(f"{os.getpid()}\n")
+        fh.truncate()
+        fh.flush()
+    except OSError:
+        pass
+    return fh
+
+
+def _show_already_running_error():
+    try:
+        tmp = tk.Tk()
+        tmp.withdraw()
+        messagebox.showerror(
+            "ARK CCM",
+            "ARK CCM läuft bereits.\nEs kann nur eine Instanz gleichzeitig geöffnet werden."
+        )
+        tmp.destroy()
+    except tk.TclError:
+        print("ARK CCM läuft bereits - zweite Instanz wird nicht gestartet.", file=sys.stderr)
+
+
+_ccm_lock = _acquire_single_instance_lock()
+if _ccm_lock is None:
+    _show_already_running_error()
+    sys.exit(1)
+
+# ---------------------------------------------------------
+# Konfiguration laden
+# ---------------------------------------------------------
+# Basisverzeichnis = Verzeichnis des Skripts (nicht das aktuelle Arbeitsverzeichnis).
+# Doppelklick/Shortcut kann unter Windows cwd=C:\Windows\System32 setzen.
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+
+# interpolation=None: '%' muss literal bleiben, sonst wirft '%LOCALAPPDATA%'
+# eine InterpolationSyntaxError und der Pfad faellt still auf den Default zurueck.
+# inline_comment_prefixes: erlaubt "method = steam   ; Kommentar"
+config = configparser.ConfigParser(interpolation=None, inline_comment_prefixes=(";", "#"))
+config_file = os.path.join(BASE_DIR, 'ccm.ini')
+if not config.read(config_file, encoding='utf-8'):
+    print(f"Warnung: Konfigurationsdatei '{config_file}' nicht gefunden oder leer.", file=sys.stderr)
+
+IS_WINDOWS = (os.name == "nt")
+
+if IS_WINDOWS:
+    DEFAULT_SHOOTER_GAME = os.path.join(
+        os.environ.get("LOCALAPPDATA", os.path.join(os.path.expanduser("~"), "AppData", "Local")),
+        "ShooterGame"
+    )
+else:
+    DEFAULT_SHOOTER_GAME = os.path.join(
+        os.path.expanduser("~/.steam/steam/steamapps/common"),
+        "ARK Survival Ascended", "ShooterGame"
+    )
+
+DEFAULT_INITIAL_SAVE = "Initial"
+DEFAULT_LAUNCH_METHOD = "steam"
+
+
+def _cfg_str(section, key, default=""):
+    """Liest einen String aus der INI, ~ und Umgebungsvariablen werden aufgeloest.
+
+    Wichtig fuer den plattformuebergreifenden Betrieb: %LOCALAPPDATA% (Windows)
+    und $HOME / ~ (Linux) funktionieren damit in beiden Betriebssystemen.
+    """
+    try:
+        val = config.get(section, key, fallback=default).strip()
+    except Exception:
+        return default
+    return val
+
+
+# %VAR% (Windows-Schreibweise), ${VAR} und $VAR (Unix) - bewusst plattform-
+# unabhaengig, weil os.path.expandvars '%VAR%' nur unter Windows kennt.
+_VAR_RE = re.compile(r'%([A-Za-z_][A-Za-z0-9_]*)%'      # %LOCALAPPDATA%
+                     r'|\$\{([A-Za-z_][A-Za-z0-9_]*)\}'   # ${HOME}
+                     r'|\$([A-Za-z_][A-Za-z0-9_]*)')     # $HOME
+
+
+def _expand_path(val):
+    """Loest ~, $VAR, ${VAR} und %VAR% auf (unbekannte Variablen bleiben stehen)."""
+    def repl(mo):
+        name = mo.group(1) or mo.group(2) or mo.group(3)
+        return os.environ.get(name, mo.group(0))
+    return os.path.expanduser(_VAR_RE.sub(repl, val))
+
+
+def _cfg_path(section, *keys):
+    """Erster gesetzter Schluessel gewinnt; Pfad wird expandiert."""
+    for key in keys:
+        val = _cfg_str(section, key)
+        if val:
+            return _expand_path(val)
+    return None
+
+
+# --- ShooterGame: plattformspezifischer Schluessel, ShooterGame als Legacy-Alias ---
+_PREF_KEYS = ("ShooterGame_Win", "ShooterGame") if IS_WINDOWS else ("ShooterGame_Linux", "ShooterGame")
+_ALT_KEYS = ("ShooterGame_Linux", "ShooterGame") if IS_WINDOWS else ("ShooterGame_Win", "ShooterGame")
+
+SHOOTER_GAME = _cfg_path('SETUP', *_PREF_KEYS) or DEFAULT_SHOOTER_GAME
+
+if not os.path.isdir(os.path.join(SHOOTER_GAME, 'Saved')):
+    # Fallback: z.B. Wine/Proton-Setup, in dem der "andere" Pfad gueltig ist
+    _other = _cfg_path('SETUP', *_ALT_KEYS)
+    if _other and os.path.isdir(os.path.join(_other, 'Saved')):
+        SHOOTER_GAME = _other
+    else:
+        print(f"Warnung: '{os.path.join(SHOOTER_GAME, 'Saved')}' nicht gefunden.", file=sys.stderr)
+
+INITIAL_SAVE = _cfg_str('SAVES', 'initial', DEFAULT_INITIAL_SAVE) or DEFAULT_INITIAL_SAVE
+if INITIAL_SAVE.lower().endswith('.zip'):
+    INITIAL_SAVE = INITIAL_SAVE[:-4]        # verhindert "initial.zip.zip"
+
+LAUNCH_METHOD = _cfg_str('LAUNCH', 'method', DEFAULT_LAUNCH_METHOD) or DEFAULT_LAUNCH_METHOD
+WINE_PREFIX = _cfg_path('LAUNCH', 'wine_prefix') or "~/.wine"
+WINE_PREFIX = os.path.expanduser(WINE_PREFIX)
+
+ARK_FILES = ['Config', 'DinoExports', 'LocalProfiles', 'SavedArksLocal', 'SaveGames']
+
+_saves_cfg = _cfg_path('SAVES', 'dir') or 'saves'
+SAVES_DIR = _saves_cfg if os.path.isabs(_saves_cfg) else os.path.join(BASE_DIR, _saves_cfg)
+
+# AutoSave-Watcher: erkennt ARK-Start/-Ende per psutil-Polling. Ein Prozess-
+# Handle gibt es beim Steam-URI-Start nicht, deshalb kein subprocess.wait().
+_ark_was_running = False
+_autosave_offered = False
+
+
+# ---------------------------------------------------------
+# Hilfsfunktion: automatisches Nummerieren
+# ---------------------------------------------------------
+def auto_number_name(base_name):
+    """Erzeugt automatisch den nächsten freien Namen."""
+    counter = 1
+    while True:
+        candidate = base_name if counter == 1 else f"{base_name} ({counter})"
+        if not os.path.exists(os.path.join(SAVES_DIR, f"{candidate}.zip")):
+            return candidate
+        counter += 1
+
+
+# ---------------------------------------------------------
+# Backup erstellen
+# ---------------------------------------------------------
+def create_backup(name):
+    if not name or len(name.strip()) < 10:
+        messagebox.showerror("Ungültiger Name", "Der Name der Sicherung muss mindestens 10 Zeichen lang sein.")
+        return
+
+    os.makedirs(SAVES_DIR, exist_ok=True)
+
+    # Automatische Nummerierung, falls Name existiert
+    name = auto_number_name(name.strip())
+
+    # Unter Windows kann eine laufende ARK-Instanz Dateien sperren -> Abbruch
+    if ark_is_running():
+        messagebox.showerror("Fehler", "ARK Client läuft. Bitte beenden Sie ARK, bevor Sie sichern.")
+        return
+
+    backup_path = os.path.join(SAVES_DIR, f"{name}.zip")
+    saved_path = os.path.join(SHOOTER_GAME, 'Saved')
+
+    if not os.path.isdir(saved_path):
+        messagebox.showerror("Fehler", f"Verzeichnis nicht gefunden:\n{saved_path}")
+        return
+
+    try:
+        with zipfile.ZipFile(backup_path, 'w', zipfile.ZIP_DEFLATED) as zipf:
+            for folder in ARK_FILES:
+                full_path = os.path.join(saved_path, folder)
+                if os.path.exists(full_path):
+                    for root_dir, _, files in os.walk(full_path):
+                        for file in files:
+                            abs_path = os.path.join(root_dir, file)
+                            rel_path = os.path.relpath(abs_path, saved_path)
+                            # ZIP-Spezifikation verlangt '/', os.path.relpath liefert
+                            # unter Windows '\' -> sonst unter Linux nicht entpackbar
+                            arcname = rel_path.replace(os.sep, '/')
+                            zipf.write(abs_path, arcname=arcname)
+    except (OSError, zipfile.BadZipFile) as e:
+        try:
+            os.remove(backup_path)
+        except OSError:
+            pass
+        messagebox.showerror("Sicherung fehlgeschlagen", f"Fehler:\n{e}")
+        return
+
+    update_backup_list()
+    messagebox.showinfo("Sicherung", f"Sicherung '{name}' wurde erfolgreich erstellt.")
+
+
+# ---------------------------------------------------------
+# Sicherung duplizieren
+# ---------------------------------------------------------
+def duplicate_backup():
+    selected = backup_var.get()
+    if not selected:
+        messagebox.showerror("Fehler", "Bitte eine Sicherung auswählen.")
+        return
+
+    src = os.path.join(SAVES_DIR, f"{selected}.zip")
+
+    if not os.path.exists(src):
+        messagebox.showerror("Fehler", "Sicherung nicht gefunden.")
+        return
+
+    # Neuen Namen erzeugen
+    new_name = auto_number_name(f"{selected} (Copy)")
+    dst = os.path.join(SAVES_DIR, f"{new_name}.zip")
+
+    shutil.copy(src, dst)
+    update_backup_list()
+    messagebox.showinfo("Dupliziert", f"Sicherung wurde dupliziert als:\n{new_name}")
+
+
+# ---------------------------------------------------------
+# Backup wiederherstellen (sicher über Temp-Verzeichnis)
+# ---------------------------------------------------------
+def restore_backup(name):
+    if not name:
+        messagebox.showerror("Fehler", "Bitte eine Sicherung auswählen.")
+        return
+
+    backup_path = os.path.join(SAVES_DIR, f"{name}.zip")
+    if not os.path.exists(backup_path):
+        messagebox.showerror("Fehler", "Sicherung nicht gefunden.")
+        return
+
+    # Prüfen ob ARK läuft
+    if ark_is_running():
+        messagebox.showerror("Fehler", "ARK Client läuft. Bitte beenden.")
+        return
+
+    saved_path = os.path.join(SHOOTER_GAME, 'Saved')
+
+    import tempfile
+    tmp_dir = tempfile.mkdtemp(prefix="ccm_restore_")
+    try:
+        with zipfile.ZipFile(backup_path, 'r') as zipf:
+            # Nicht extractall(): Sicherungen, die unter Windows erstellt wurden,
+            # enthalten '\' als Trenner und wuerden unter Linux als eine flache
+            # Datei entpackt. Beim Entpacken vereinheitlichen (+ Traversal-Schutz).
+            base_tmp = os.path.abspath(tmp_dir)
+            for member in zipf.infolist():
+                if member.is_dir():
+                    continue
+                parts = [p for p in member.filename.replace('\\', '/').split('/')
+                         if p not in ('', '.', '..')]
+                if not parts:
+                    continue
+                target = os.path.join(base_tmp, *parts)
+                if not os.path.abspath(target).startswith(base_tmp + os.sep):
+                    continue
+                os.makedirs(os.path.dirname(target), exist_ok=True)
+                with zipf.open(member) as src, open(target, 'wb') as dst:
+                    shutil.copyfileobj(src, dst)
+        os.makedirs(saved_path, exist_ok=True)
+        for folder in ARK_FILES:
+            full_path = os.path.join(saved_path, folder)
+            if os.path.exists(full_path):
+                shutil.rmtree(full_path, ignore_errors=True)
+        for item in os.listdir(tmp_dir):
+            src_item = os.path.join(tmp_dir, item)
+            dst_item = os.path.join(saved_path, item)
+            if os.path.isdir(src_item):
+                if os.path.exists(dst_item):
+                    shutil.rmtree(dst_item, ignore_errors=True)
+                shutil.move(src_item, dst_item)
+            else:
+                shutil.move(src_item, dst_item)
+        messagebox.showinfo("Wiederherstellung", f"Sicherung '{name}' wurde wiederhergestellt.")
+    except Exception as e:
+        messagebox.showerror("Wiederherstellung fehlgeschlagen", f"Fehler:\n{e}")
+    finally:
+        shutil.rmtree(tmp_dir, ignore_errors=True)
+
+
+# ---------------------------------------------------------
+# Initiale Sicherung
+# ---------------------------------------------------------
+def create_initial_backup():
+    if os.path.isdir(SAVES_DIR) and not os.listdir(SAVES_DIR):
+        if ark_is_running():
+            # Beim Start nicht mit Fehlerdialog belästigen - später sichern
+            print("Hinweis: ARK läuft, Erst-Sicherung wird übersprungen.", file=sys.stderr)
+            return
+        create_backup(INITIAL_SAVE)
+
+
+# ---------------------------------------------------------
+# ARK starten
+# ---------------------------------------------------------
+def _launch_via_steam_uri():
+    try:
+        if not IS_WINDOWS:
+            subprocess.Popen(["xdg-open", "steam://rungameid/2399830"], start_new_session=True)
+        else:
+            os.startfile("steam://rungameid/2399830")
+        return True
+    except Exception as e:
+        messagebox.showerror("Fehler", f"Steam-Start fehlgeschlagen:\n{e}")
+        return False
+
+
+def _ark_client_exe():
+    """ArkAscended.exe suchen: erst im konfigurierten ShooterGame, dann Wine-Prefix."""
+    direct = os.path.join(SHOOTER_GAME, "Binaries", "Win64", "ArkAscended.exe")
+    if os.path.isfile(direct):
+        return direct
+    for base in ("Program Files", "Program Files (x86)"):
+        candidate = os.path.join(WINE_PREFIX, "drive_c", base, "Steam", "steamapps",
+                                 "common", "ARK", "ShooterGame", "Binaries", "Win64",
+                                 "ArkAscended.exe")
+        if os.path.isfile(candidate):
+            return candidate
+    return None
+
+
+def _find_proton():
+    """Neueste gefundene Proton-Version liefern."""
+    steam_roots = [os.path.expanduser("~/.steam/steam"),
+                   os.path.expanduser("~/.local/share/Steam")]
+    proton_dirs = []
+    for root_dir in steam_roots:
+        proton_dirs.append(os.path.join(root_dir, "compatibilitytools.d", "proton_"))
+        proton_dirs.append(os.path.join(root_dir, "steamapps", "common", "Proton"))
+    for proton_dir in proton_dirs:
+        if not os.path.isdir(proton_dir):
+            continue
+        try:
+            for subdir in sorted(os.listdir(proton_dir), reverse=True):
+                candidate = os.path.join(proton_dir, subdir, "proton")
+                if os.path.isfile(candidate) and os.access(candidate, os.X_OK):
+                    return candidate
+        except OSError:
+            continue
+    return None
+
+
+def _launch_via_proton():
+    if IS_WINDOWS:
+        messagebox.showerror("Fehler", "Die Launch-Methode 'proton' wird nur unter Linux unterstützt.")
+        return False
+    proton_exe = _find_proton()
+    if not proton_exe:
+        messagebox.showerror("Fehler", "Proton nicht gefunden.\nBitte Steam Play aktivieren.")
+        return False
+    exe = _ark_client_exe()
+    if not exe:
+        messagebox.showerror("Fehler", f"ArkAscended.exe nicht gefunden.\nBitte 'ShooterGame_Linux' in ccm.ini prüfen:\n{SHOOTER_GAME}")
+        return False
+
+    steam_root = os.path.expanduser("~/.steam/steam")
+    if not os.path.isdir(steam_root):
+        steam_root = os.path.expanduser("~/.local/share/Steam")
+    env = os.environ.copy()
+    env["STEAM_COMPAT_CLIENT_INSTALL_PATH"] = steam_root
+    env["STEAM_COMPAT_DATA_PATH"] = os.path.join(steam_root, "steamapps", "compatdata", "2399830")
+    env["STEAM_COMPAT_APP_ID"] = "2399830"
+    try:
+        subprocess.Popen([proton_exe, "run", exe], env=env, start_new_session=True,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return True
+    except Exception as e:
+        messagebox.showerror("Fehler", f"Proton-Start fehlgeschlagen:\n{e}")
+        return False
+
+
+def _launch_via_wine():
+    if IS_WINDOWS:
+        messagebox.showerror("Fehler", "Die Launch-Methode 'wine' wird nur unter Linux unterstützt.")
+        return False
+    wine_cmd = shutil.which("wine") or shutil.which("wine64")
+    if not wine_cmd:
+        messagebox.showerror("Fehler", "Wine ist nicht installiert.\nBitte Wine installieren.")
+        return False
+    exe = _ark_client_exe()
+    if not exe:
+        messagebox.showerror("Fehler", f"ArkAscended.exe nicht gefunden.\nBitte 'ShooterGame_Linux' und 'wine_prefix' in ccm.ini prüfen.\n{SHOOTER_GAME}")
+        return False
+    env = os.environ.copy()
+    env["WINEPREFIX"] = WINE_PREFIX
+    try:
+        subprocess.Popen([wine_cmd, exe], env=env, start_new_session=True,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return True
+    except Exception as e:
+        messagebox.showerror("Fehler", f"Wine-Start fehlgeschlagen:\n{e}")
+        return False
+
+
+def launch_ark():
+    global _autosave_offered
+
+    method = LAUNCH_METHOD.lower().strip()
+    if method == "steam":
+        success = _launch_via_steam_uri()
+    elif method == "proton":
+        success = _launch_via_proton()
+    elif method == "wine":
+        success = _launch_via_wine()
+    else:
+        messagebox.showerror("Fehler", f"Unbekannte Launch-Methode: '{method}'\nUnterstützt: steam, proton, wine")
+        return
+
+    if success:
+        # Nach einem Start darf das AutoSave-Angebot wieder ausgelöst werden
+        _autosave_offered = False
+        messagebox.showinfo("ARK", f"ARK Client wurde über {method.upper()} gestartet.")
+
+
+# ---------------------------------------------------------
+# Automatische Sicherung nach Spielende
+# ---------------------------------------------------------
+def _auto_save_name():
+    """Backup-Name für AutoSave - erfüllt die Mindestlänge von 10 Zeichen."""
+    today = datetime.date.today().strftime("%Y-%m-%d")
+    counter = 1
+    while True:
+        candidate = f"{today} #{counter} AutoSave"
+        if not os.path.exists(os.path.join(SAVES_DIR, f"{candidate}.zip")):
+            return candidate
+        counter += 1
+
+
+def _offer_autosave():
+    answer = messagebox.askyesno("Spiel beendet", "Möchten Sie die aktuelle ARK-Konfiguration sichern?")
+    if answer:
+        create_backup(_auto_save_name())
+
+
+def _detect_ark_exit(running):
+    """Übergang läuft -> läuft nicht erkennen und AutoSave anbieten."""
+    global _ark_was_running, _autosave_offered
+
+    if running:
+        _ark_was_running = True
+        _autosave_offered = False
+    elif _ark_was_running:
+        _ark_was_running = False
+        if not _autosave_offered:
+            _autosave_offered = True
+            root.after(1500, _offer_autosave)
+
+
+# ---------------------------------------------------------
+# Systemressourcen anzeigen
+# ---------------------------------------------------------
+def _ark_status():
+    """Ein Prozess-Scan: (läuft, CPU%, RAM-MB). Von GUI und AutoSave genutzt."""
+    for proc in psutil.process_iter(['name', 'cpu_percent', 'memory_info', 'exe', 'cmdline']):
+        try:
+            name = (proc.info['name'] or "").lower()
+            exe = (proc.info['exe'] or "").lower()
+            cmd = " ".join(proc.info['cmdline'] or []).lower()
+
+            if "arkascended" in name or "arkascended" in exe or "arkascended" in cmd:
+                return True, proc.cpu_percent(), proc.memory_info().rss / (1024 * 1024)
+
+        except Exception:
+            continue
+
+    return False, 0.0, 0.0
+
+
+# ---------------------------------------------------------
+# Sicherungsverzeichnis öffnen
+# ---------------------------------------------------------
+def open_save_dir():
+    if platform.system() == "Windows":
+        os.startfile(SAVES_DIR)
+    else:
+        subprocess.Popen(["xdg-open", SAVES_DIR])
+
+
+# ---------------------------------------------------------
+# Icon-Erzeugung (PNG, ohne externe Dateien)
+# ---------------------------------------------------------
+class _IconCanvas:
+    def __init__(self, size=24, clear=(0, 0, 0, 0)):
+        self.s = size
+        self.px = [[clear] * size for _ in range(size)]
+
+    def set(self, x, y, c):
+        if 0 <= x < self.s and 0 <= y < self.s:
+            self.px[y][x] = c
+
+    def hline(self, x1, x2, y, c):
+        for x in range(min(x1, x2), max(x1, x2) + 1):
+            self.set(x, y, c)
+
+    def vline(self, x, y1, y2, c):
+        for y in range(min(y1, y2), max(y1, y2) + 1):
+            self.set(x, y, c)
+
+    def rect(self, x1, y1, x2, y2, c):
+        for y in range(y1, y2 + 1):
+            for x in range(x1, x2 + 1):
+                self.set(x, y, c)
+
+    def rrect(self, x1, y1, x2, y2, r, c):
+        for y in range(y1, y2 + 1):
+            for x in range(x1, x2 + 1):
+                dx = max(x1 + r - x, x - (x2 - r), 0)
+                dy = max(y1 + r - y, y - (y2 - r), 0)
+                if dx * dx + dy * dy <= r * r:
+                    self.set(x, y, c)
+
+    def circle(self, cx, cy, r, c):
+        for y in range(cy - r, cy + r + 1):
+            for x in range(cx - r, cx + r + 1):
+                if (x - cx) ** 2 + (y - cy) ** 2 <= r * r:
+                    self.set(x, y, c)
+
+    def tri(self, p1, p2, p3, c):
+        (x1, y1), (x2, y2), (x3, y3) = p1, p2, p3
+        xs = [max(0, min(self.s - 1, int(v))) for v in (x1, x2, x3)]
+        ys = [max(0, min(self.s - 1, int(v))) for v in (y1, y2, y3)]
+        for y in range(max(0, min(ys)), min(self.s, max(ys) + 1)):
+            for x in range(max(0, min(xs)), min(self.s, max(xs) + 1)):
+                def sign(ax, ay, bx, by):
+                    return (x - bx) * (ay - by) - (ax - bx) * (y - by)
+                d1 = sign(x1, y1, x2, y2)
+                d2 = sign(x2, y2, x3, y3)
+                d3 = sign(x3, y3, x1, y1)
+                has_neg = (d1 < 0) or (d2 < 0) or (d3 < 0)
+                has_pos = (d1 > 0) or (d2 > 0) or (d3 > 0)
+                if not (has_neg and has_pos):
+                    self.set(x, y, c)
+
+    def arc(self, cx, cy, r, a0, a1, width, c):
+        for a in range(int(min(a0, a1)), int(max(a0, a1))):
+            rad = math.radians(a)
+            for t in range(int(width * 2) + 1):
+                rr = r - width / 2 + t * (width / int(width * 2) / 1)
+                x = int(round(cx + rr * math.cos(rad)))
+                y = int(round(cy + rr * math.sin(rad)))
+                self.set(x, y, c)
+
+
+def _png_bytes(canvas):
+    w = h = canvas.s
+
+    def chunk(tag, data):
+        return (struct.pack(">I", len(data)) + tag + data
+                + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF))
+
+    raw = b"".join(
+        b"\x00" + b"".join(struct.pack("4B", *px) for px in row)
+        for row in canvas.px
+    )
+    return (b"\x89PNG\r\n\x1a\n"
+            + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(raw))
+            + chunk(b"IEND", b""))
+
+
+def _hex(color):
+    color = color.lstrip("#")
+    return tuple(int(color[i:i + 2], 16) for i in (0, 2, 4)) + (255,)
+
+
+def _build_icon(kind, color):
+    c = _hex(color)
+    bg = (0, 0, 0, 0)
+    cv = _IconCanvas(24, bg)
+    if kind == "save":
+        cv.rrect(4, 4, 19, 19, 3, c)
+        cv.rect(7, 5, 16, 9, bg)
+        cv.circle(12, 15, 3, bg)
+    elif kind == "folder":
+        cv.rrect(3, 5, 11, 10, 2, c)
+        cv.rrect(3, 8, 20, 19, 2, c)
+    elif kind == "restore":
+        cv.arc(12, 13, 6.5, 60, 300, 2.5, c)
+        a = math.radians(300)
+        px, py = 12 + 6.5 * math.cos(a), 13 + 6.5 * math.sin(a)
+        dx, dy = -math.sin(a), math.cos(a)
+        tip = (px + 7 * dx, py + 7 * dy)
+        b1 = (px - 4.0 * dy, py + 4.0 * dx)
+        b2 = (px + 4.0 * dy, py - 4.0 * dx)
+        cv.tri(tip, b1, b2, c)
+    elif kind == "copy":
+        cv.rrect(3, 3, 13, 13, 2, c)
+        cv.rect(11, 11, 15, 15, bg)
+        cv.rrect(13, 13, 21, 21, 2, c)
+    elif kind == "play":
+        cv.tri((7, 5), (7, 19), (19, 12), c)
+    return _png_bytes(cv)
+
+
+# ---------------------------------------------------------
+# GUI (modernisiert mit ttk, Dark Theme + Icons)
+# ---------------------------------------------------------
+BG, PANEL, PANEL2, ENTRY_BG, BORDER, TEXT, MUTED = "#141a17", "#1d2420", "#28322c", "#101512", "#33403a", "#e6efe8", "#8fa196"
+ACCENT, ACCENT_HOV, ACCENT_PRS, ACCENT_DARK, AMBER, ON_ACCENT = "#8bc34a", "#9ad45c", "#79ad41", "#4c6b30", "#e0b34d", "#10190c"
+_FONT = "Segoe UI" if platform.system() == "Windows" else "DejaVu Sans"
+
+
+def F(size, bold=False):
+    return (_FONT, size, "bold" if bold else "normal")
+
+
+if IS_WINDOWS:
+    # High-DPI: sonst skaliert Tk unter Windows unscharf/zu klein
+    try:
+        import ctypes
+        ctypes.windll.shcore.SetProcessDpiAwareness(1)
+    except Exception:
+        pass
+
+root = tk.Tk()
+root.title("ARK ASA - Client Configuration Manager (CCM)")
+root.configure(bg=BG)
+root.resizable(False, False)
+
+style = ttk.Style()
+style.theme_use("clam")
+style.configure(".", background=BG, foreground=TEXT, font=F(10))
+style.configure("TFrame", background=BG)
+style.configure("TLabel", background=BG, foreground=TEXT)
+style.configure("Header.TLabel", font=F(16, True))
+style.configure("Sub.TLabel", font=F(9), foreground=MUTED)
+style.configure("Section.TLabel", font=F(9, True), foreground=MUTED, background=PANEL)
+style.configure("Status.TLabel", font=F(10), background=PANEL)
+style.configure("Warn.TLabel", font=F(9), foreground=AMBER, background=PANEL)
+style.configure("TEntry", fieldbackground=ENTRY_BG, foreground=TEXT, insertcolor=TEXT, bordercolor=BORDER, lightcolor=ENTRY_BG, darkcolor=ENTRY_BG, padding=6)
+style.configure("TCombobox", fieldbackground=ENTRY_BG, background=PANEL2, foreground=TEXT, arrowcolor=ACCENT, bordercolor=BORDER, lightcolor=ENTRY_BG, darkcolor=ENTRY_BG, insertcolor=TEXT)
+style.map("TCombobox", fieldbackground=[("readonly", ENTRY_BG)])
+style.configure("TButton", background=PANEL2, foreground=TEXT, bordercolor=BORDER, focusthickness=0, padding=(14, 8), font=F(10))
+style.map("TButton", background=[("active", "#31403a"), ("pressed", ACCENT_DARK)], foreground=[("disabled", MUTED)])
+style.configure("Primary.TButton", background=ACCENT, foreground=ON_ACCENT, font=F(10, True))
+style.map("Primary.TButton", background=[("active", ACCENT_HOV), ("pressed", ACCENT_PRS)])
+
+try:
+    ICONS = {
+        "save": tk.PhotoImage(data=_build_icon("save", ON_ACCENT)),
+        "folder": tk.PhotoImage(data=_build_icon("folder", ACCENT)),
+        "restore": tk.PhotoImage(data=_build_icon("restore", ACCENT)),
+        "copy": tk.PhotoImage(data=_build_icon("copy", ACCENT)),
+        "play": tk.PhotoImage(data=_build_icon("play", ACCENT)),
+    }
+except tk.TclError:
+    ICONS = {}
+    print("Hinweis: PNG-Icons werden von diesem Tk nicht unterstützt – GUI läuft ohne Icons.", file=sys.stderr)
+
+
+def _card(parent):
+    return tk.Frame(parent, bg=PANEL, highlightbackground=BORDER, highlightthickness=1)
+
+
+def _section_label(card, text):
+    lbl = ttk.Label(card, text=text, style="Section.TLabel", anchor="w")
+    lbl.grid(row=0, column=0, columnspan=3, sticky="we", padx=14, pady=(10, 0))
+    return lbl
+
+
+# ---------------------------------------------------------
+# Animierter Dinosaurier (läuft langsam im Header hin und her)
+# ---------------------------------------------------------
+class _DinoWalker:
+    """Kleiner animierter Dinosaurier im Header, 1:1 nach dem Emoji '🦖'
+    (ASCII-Abbild siehe Kommentar unterhalb dieses Docstrings).
+
+    Schaut standardmäßig nach links (wie das Emoji): Kopf mit Auge links,
+    kurzer Arm, Schwanz rechts, zwei Beine mit Gang-Zyklus.
+    Läufe er nach rechts, wird das Abbild gespiegelt.
+    """
+
+    # 1:1-ASCII-Abbild des Emojis '🦖' (Segoe UI Emoji, gerendert und auf
+    # 32 Spalten x 30 Zeilen reduziert) - Vorlage/Sprite (SPRITE) für die Animation.
+    # Legende:
+    #   G = Gruen (#00d26a)   D = Dunkelgruen (#008463)
+    #   K = Schwarz (#1c1c1c, Auge)   . = leer
+    # Das Emoji schaut nach links; läuft der Dino nach rechts, wird er gespiegelt.
+    #
+    # ...GGGGGGGGGG...................
+    # .GGGGGGGDGGGGG..................
+    # GGGGGGGKKGGGGGG.................
+    # GGGGGGGDGGGGGGG.................
+    # GGGGGGGGGGGGGGG.................
+    # GGGGGGGGGGGGGGG.................
+    # GGGGGGGGGGGGGGG.................
+    # .GGGGGGGGGGGGGG.................
+    # .....GGGGGGGGGG...............G.
+    # .....GGGGGGGGGG...............G.
+    # .....GGGGGGGGGGG..............GG
+    # .....GGGGGGGGGGGGGG..........GGG
+    # .....GGGGGGGGGGGGGGG.........GGG
+    # ..GDDGGGDDDDDGGGGGGGG.......GGGG
+    # ..GDDGGGDDDDGGGGGGGGG......GGGGG
+    # ..GDDGGGDDDGGGGGGGGGGG....GGGGGG
+    # ..GD.GGGDDGGGGGGGGGGGGGGGGGGGGGG
+    # ......GGGGGGGGGGGGGGGGGGGGGGGGG.
+    # ......GGGGGGGGGGGGGGGGGGGGGGGGG.
+    # .......GGGGGGGGGGGGGGGGGGGGGGG..
+    # ........GGGGGGGGGGGGGGGGGGGGG...
+    # .........GGGGGGGGGGGGGGGGGGG....
+    # .........GDGGGGGGGGGGGGGGG......
+    # ..........DDDDD..GGGGG..........
+    # ...........GDDD...GGGG..........
+    # .............DD.....GG..........
+    # ............DDD....GGG..........
+    # ...........DDDD...GGGG..........
+    # ..........DDDDD..GGGGG..........
+    # .........GDDDDG.GGGGG...........
+
+    # Sprite: 32 Spalten x 30 Zeilen, schaut nach links (Emoji-Vorlage)
+    SPRITE = (
+        "...GGGGGGGGGG...................",
+        ".GGGGGGGDGGGGG..................",
+        "GGGGGGGKKGGGGGG.................",
+        "GGGGGGGDGGGGGGG.................",
+        "GGGGGGGGGGGGGGG.................",
+        "GGGGGGGGGGGGGGG.................",
+        "GGGGGGGGGGGGGGG.................",
+        ".GGGGGGGGGGGGGG.................",
+        ".....GGGGGGGGGG...............G.",
+        ".....GGGGGGGGGG...............G.",
+        ".....GGGGGGGGGGG..............GG",
+        ".....GGGGGGGGGGGGGG..........GGG",
+        ".....GGGGGGGGGGGGGGG.........GGG",
+        "..GDDGGGDDDDDGGGGGGGG.......GGGG",
+        "..GDDGGGDDDDGGGGGGGGG......GGGGG",
+        "..GDDGGGDDDGGGGGGGGGGG....GGGGGG",
+        "..GD.GGGDDGGGGGGGGGGGGGGGGGGGGGG",
+        "......GGGGGGGGGGGGGGGGGGGGGGGGG.",
+        "......GGGGGGGGGGGGGGGGGGGGGGGGG.",
+        ".......GGGGGGGGGGGGGGGGGGGGGGG..",
+        "........GGGGGGGGGGGGGGGGGGGGG...",
+        ".........GGGGGGGGGGGGGGGGGGG....",
+        ".........GDGGGGGGGGGGGGGGG......",
+        "..........DDDDD..GGGGG..........",
+        "...........GDDD...GGGG..........",
+        ".............DD.....GG..........",
+        "............DDD....GGG..........",
+        "...........DDDD...GGGG..........",
+        "..........DDDDD..GGGGG..........",
+        ".........GDDDDG.GGGGG...........",
+    )
+    LEG_TOP = 23       # Beine: Zeilen 23..29 des Sprites
+    LEG_SPLIT = 16     # Front-Bein: Spalten 0..15, Heck-Bein: Spalten 16..31
+    COLORS = {"G": "#00d26a", "D": "#008463", "K": "#1c1c1c"}
+
+    def __init__(self, parent, width=120, height=36, speed_ms=240, step=2):
+        self.w = width
+        self.dino_w = 32
+        self.dino_h = 30
+        self.margin = 3
+        self.x = self.w - self.dino_w - self.margin  # startet rechts, läuft erst nach links
+        self.dir = -1       # -1 = nach links (Emo-Richtung), 1 = nach rechts
+        self.frame = 0      # 0/1 = Gang-Frame
+        self.speed_ms = speed_ms
+        self.step = step
+        self.canvas = tk.Canvas(parent, width=width, height=height,
+                                bg=BG, highlightthickness=0)
+        self.ground_y = height - 4
+        self.frames = self._build_frames()
+        self._tick()
+
+    def _build_frames(self):
+        """Frame A = Ursprungs-Abbild, Frame B = Beine im Ausfallschritt.
+
+        Aus dem Sprite werden die Beine (Zeilen LEG_TOP..29) herausgetrennt;
+        Frame B schiebt das Front-Bein 1 Spalte nach vorn (links) und das
+        Heck-Bein 1 Spalte nach hinten (rechts).
+        """
+        body = list(self.SPRITE[:self.LEG_TOP])
+        front = [row[:self.LEG_SPLIT] for row in self.SPRITE[self.LEG_TOP:]]
+        back = [row[self.LEG_SPLIT:] for row in self.SPRITE[self.LEG_TOP:]]
+        front_b = [f[1:] + "." for f in front]
+        back_b = ["." + b[:-1] for b in back]
+        frame_a = body + [f + b for f, b in zip(front, back)]
+        frame_b = body + [f + b for f, b in zip(front_b, back_b)]
+        return (frame_a, frame_b)
+
+    def _tick(self):
+        # Position fortschreiten, an den Rändern umdrehen
+        self.x += self.dir * self.step
+        max_x = self.w - self.dino_w - self.margin
+        if self.dir > 0 and self.x >= max_x:
+            self.x = max_x
+            self.dir = -1
+        elif self.dir < 0 and self.x <= self.margin:
+            self.x = self.margin
+            self.dir = 1
+        self.frame = (self.frame + 1) % 2
+        self._redraw()
+        self.canvas.after(self.speed_ms, self._tick)
+
+    def _redraw(self):
+        c = self.canvas
+        c.delete("all")
+        # Bodenlinie
+        c.create_line(0, self.ground_y, self.w, self.ground_y, fill=BORDER)
+        rows = self.frames[self.frame]
+        if self.dir > 0:  # nach rechts = gespiegelt
+            rows = [row[::-1] for row in rows]
+        # Auf-und-ab-Bewegung: im Ausfallschritt (Frame B) 1px höher
+        ox = self.x
+        oy = 1 + (1 if self.frame == 0 else 0)
+        for r, row in enumerate(rows):
+            for col, ch in enumerate(row):
+                if ch != ".":
+                    c.create_rectangle(ox + col, oy + r, ox + col + 1, oy + r + 1,
+                                       fill=self.COLORS[ch], width=0)
+
+
+# ---------------------------------------------------------
+# Header
+# ---------------------------------------------------------
+header = tk.Frame(root, bg=BG)
+header.pack(fill="x", padx=18, pady=(16, 8))
+tk.Label(header, text="🦖", bg=BG, fg=TEXT, font=(F(18))).pack(side="left")
+title_box = tk.Frame(header, bg=BG)
+title_box.pack(side="left", padx=(10, 12))
+ttk.Label(title_box, text="ARK ASA", style="Header.TLabel").pack(anchor="w")
+ttk.Label(title_box, text="Client Configuration Manager (CCM)", style="Sub.TLabel").pack(anchor="w")
+ttk.Label(header, text="v1.0", style="Sub.TLabel").pack(side="right")
+
+# Animierter Dinosaurier: läuft langsam rechts neben dem Titel hin und her
+dino_walker = _DinoWalker(header, width=180, height=40)
+dino_walker.canvas.pack(side="right", padx=(0, 10))
+
+divider = tk.Frame(root, bg=BORDER, height=1)
+divider.pack(fill="x", padx=18, pady=(6, 12))
+
+body = tk.Frame(root, bg=BG)
+body.pack(fill="both", expand=True, padx=18, pady=(0, 16))
+
+# ---------------------------------------------------------
+# Karte 1: Neue Sicherung
+# ---------------------------------------------------------
+card1 = _card(body)
+card1.pack(fill="x", pady=(0, 10))
+_section_label(card1, "NEUE SICHERUNG")
+
+entry_name = ttk.Entry(card1)
+entry_name.grid(row=1, column=0, columnspan=2, sticky="we", padx=14, pady=(8, 4))
+
+warning_label = ttk.Label(card1, text="", style="Warn.TLabel", anchor="w")
+warning_label.grid(row=2, column=0, columnspan=2, sticky="we", padx=14)
+
+
+def validate_name(*args):
+    name = entry_name.get()
+    if 0 < len(name.strip()) < 10:
+        warning_label.config(text="⚠  Der Name muss mindestens 10 Zeichen lang sein.")
+    else:
+        warning_label.config(text="")
+
+
+entry_name.bind("<KeyRelease>", validate_name)
+
+btn_create = ttk.Button(card1, text="  Sicherung erstellen", style="Primary.TButton", command=lambda: create_backup(entry_name.get()))
+if ICONS:
+    btn_create.config(image=ICONS["save"], compound="left")
+btn_create.grid(row=3, column=0, columnspan=2, sticky="we", padx=14, pady=(4, 12))
+card1.columnconfigure(0, weight=1)
+
+# ---------------------------------------------------------
+# Karte 2: Vorhandene Sicherungen
+# ---------------------------------------------------------
+card2 = _card(body)
+card2.pack(fill="x", pady=(0, 10))
+_section_label(card2, "VORHANDENE SICHERUNGEN")
+
+backup_var = tk.StringVar(root)
+
+
+def on_backup_selected(*args):
+    selected = backup_var.get()
+    if selected:
+        # Datum am Anfang ersetzen (YYYY-MM-DD durch heutiges Datum)
+        today = datetime.date.today().strftime("%Y-%m-%d")
+        # Ersetze altes Datum am Anfang mit dem heutigen Datum
+        new_name = re.sub(r'^\d{4}-\d{2}-\d{2}\s+', today + ' ', selected)
+        # Zähler auf #1 zurücksetzen (#N durch #1)
+        new_name = re.sub(r'#\d+', '#1', new_name)
+        # Prüfen, ob Name existiert und ggf. Zähler erhöhen.
+        # Achtung: existiert kein '#N' im Namen, darf die Schleife nicht laufen,
+        # sonst terminiert re.sub nie und die GUI friert ein.
+        base = new_name
+        counter = 1
+        while os.path.exists(os.path.join(SAVES_DIR, f"{new_name}.zip")):
+            counter += 1
+            if '#' in base:
+                new_name = re.sub(r'#\d+', f'#{counter}', base)
+            else:
+                new_name = f"{base} #{counter}"
+            if counter > 9999:      # Sicherheitsnetz gegen Endlosschleife
+                break
+        entry_name.delete(0, tk.END)
+        entry_name.insert(0, new_name)
+
+
+backup_dropdown = ttk.Combobox(card2, textvariable=backup_var, state="readonly")
+backup_dropdown.grid(row=1, column=0, columnspan=2, sticky="we", padx=14, pady=(8, 8))
+backup_var.trace_add("write", on_backup_selected)
+
+btn_open = ttk.Button(card2, text="  Ordner öffnen", command=open_save_dir)
+if ICONS:
+    btn_open.config(image=ICONS["folder"], compound="left")
+btn_open.grid(row=1, column=2, padx=(0, 14), pady=(8, 8), sticky="e")
+
+btn_restore = ttk.Button(card2, text="  Wiederherstellen", command=lambda: restore_backup(backup_var.get()))
+if ICONS:
+    btn_restore.config(image=ICONS["restore"], compound="left")
+btn_restore.grid(row=2, column=0, sticky="we", padx=14, pady=(0, 4))
+
+btn_duplicate = ttk.Button(card2, text="  Duplizieren", command=duplicate_backup)
+if ICONS:
+    btn_duplicate.config(image=ICONS["copy"], compound="left")
+btn_duplicate.grid(row=2, column=1, sticky="we", padx=(14, 14), pady=(0, 4))
+card2.columnconfigure(0, weight=1)
+card2.columnconfigure(1, weight=1)
+
+# ---------------------------------------------------------
+# Karte 3: ARK Client
+# ---------------------------------------------------------
+card3 = _card(body)
+card3.pack(fill="x")
+_section_label(card3, "ARK CLIENT")
+
+btn_launch = ttk.Button(card3, text="  ARK starten", command=launch_ark)
+if ICONS:
+    btn_launch.config(image=ICONS["play"], compound="left")
+btn_launch.grid(row=1, column=0, sticky="w", padx=14, pady=(8, 6))
+
+resource_label = ttk.Label(card3, text="●  Systemressourcen: wird geladen …", style="Status.TLabel", foreground=MUTED, anchor="w")
+resource_label.grid(row=2, column=0, columnspan=2, sticky="we", padx=14, pady=(0, 12))
+
+
+# ---------------------------------------------------------
+# Automatischer Backup-Namensvorschlag
+# ---------------------------------------------------------
+def suggest_backup_name():
+    today = datetime.date.today().strftime("%Y-%m-%d")
+    counter = 1
+    while True:
+        suggestion = f"{today} #{counter} Backup"
+        if not os.path.exists(os.path.join(SAVES_DIR, f"{suggestion}.zip")):
+            entry_name.delete(0, tk.END)
+            entry_name.insert(0, suggestion)
+            break
+        counter += 1
+
+
+# ---------------------------------------------------------
+# Prüft ob der ARK Client läuft
+# ---------------------------------------------------------
+def ark_is_running():
+    for proc in psutil.process_iter(['name', 'exe', 'cmdline']):
+        try:
+            name = (proc.info['name'] or "").lower()
+            exe = (proc.info['exe'] or "").lower()
+            cmd = " ".join(proc.info['cmdline'] or []).lower()
+
+            if "arkascended" in name or "arkascended" in exe or "arkascended" in cmd:
+                return True
+
+        except Exception:
+            pass
+
+    return False
+
+
+# ---------------------------------------------------------
+# Periodische Updates
+# ---------------------------------------------------------
+def update_resources():
+    running, cpu, ram = _ark_status()
+    if running:
+        resource_label.config(text=f"●  läuft | CPU: {cpu:.1f}% | RAM: {ram:.1f} MB", foreground=ACCENT)
+    else:
+        resource_label.config(text="○  ARK läuft nicht.", foreground=MUTED)
+    _detect_ark_exit(running)
+    root.after(3000, update_resources)
+
+
+def update_backup_list():
+    try:
+        backups = sorted(f[:-4] for f in os.listdir(SAVES_DIR) if f.endswith('.zip'))
+    except Exception:
+        backups = []
+    backup_dropdown['values'] = backups
+    if backups:
+        backup_var.set(backups[0])
+
+
+# ---------------------------------------------------------
+# Initialisierung
+# ---------------------------------------------------------
+os.makedirs(SAVES_DIR, exist_ok=True)
+create_initial_backup()
+update_backup_list()
+suggest_backup_name()
+update_resources()
+
+root.mainloop()

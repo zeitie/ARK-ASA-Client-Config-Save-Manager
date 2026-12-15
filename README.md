@@ -1,0 +1,254 @@
+# ARK ASA – Client Config Save Manager (CCM)
+
+Ein kleines GUI-Werkzeug zum Sichern und Wiederherstellen der **ARK: Survival Ascended Client-Konfiguration** – Spielstände, Charaktere, Maps, Mod-Einstellungen und Config-Dateien.
+
+Läuft unter **Windows und Linux**, Sicherungen sind zwischen beiden Systemen austauschbar.
+
+![CCM Screenshot](screenshot.png)
+
+---
+
+## Funktionen
+
+- **Sichern**: packt `Config`, `DinoExports`, `LocalProfiles`, `SavedArksLocal` und `SaveGames` aus `ShooterGame/Saved` in eine ZIP-Datei
+- **Wiederherstellen**: sicherer Restore über ein Temp-Verzeichnis, inkl. Path-Traversal-Schutz
+- **Duplizieren** bestehender Sicherungen
+- **Automatische Nummerierung** und Datums-Vorschläge für neue Sicherungen
+- **Erst-Sicherung** wird automatisch angelegt, wenn der Sicherungsordner leer ist
+- **ARK starten** per Steam-URI, Proton oder Wine
+- **AutoSave-Angebot** nach dem Beenden des Clients
+- **Live-Status** des ARK-Prozesses (CPU, RAM)
+- **Single-Instance-Schutz**: es läuft immer nur ein CCM-Fenster
+
+---
+
+## Installation
+
+### Voraussetzungen
+
+| Komponente | Version / Hinweis |
+|---|---|
+| Python | 3.8 oder neuer (empfohlen: 3.11+) |
+| tkinter | bei Windows-Python von python.org enthalten |
+| psutil | muss zusätzlich installiert werden |
+
+### Windows
+
+1. Python von [python.org](https://www.python.org/downloads/windows/) installieren und dabei
+   **„Add python.exe to PATH“** anhaken (tkinter ist enthalten).
+2. In der Eingabeaufforderung:
+
+   ```bat
+   python -m pip install psutil
+   ```
+
+3. Fertig – Start über `ccm.bat` (siehe unten).
+
+> Hinweis: Der Microsoft-Store-Build von Python enthält tkinter nicht immer.
+> Falls `import tkinter` fehlschlägt, den Installer von python.org verwenden.
+
+### Linux
+
+```bash
+# Fedora
+sudo dnf install python3-tkinter
+
+# Debian / Ubuntu
+sudo apt install python3-tk
+
+# psutil – entweder systemweit ...
+python3 -m pip install --user psutil
+
+# ... oder in einer virtuellen Umgebung (so nutzt es ccm.sh)
+python3 -m venv .venv
+. .venv/bin/activate
+pip install psutil
+```
+
+---
+
+## Starten
+
+### Windows
+
+Am einfachsten per Doppelklick auf **`ccm.bat`**. Das Skript wechselt zuerst in sein
+eigenes Verzeichnis, damit `ccm.ini` und `saves/` immer gefunden werden.
+
+Alternativ in der Eingabeaufforderung:
+
+```bat
+cd /d C:\Pfad\zu\ARK_CCM
+python ccm.py
+```
+
+### Linux
+
+```bash
+cd /media/a/Programs/ARK_CCM
+./ccm.sh
+```
+
+`ccm.sh` aktiviert `.venv`, falls vorhanden, und startet das Programm im Hintergrund.
+
+Ohne Skript:
+
+```bash
+cd /media/a/Programs/ARK_CCM
+python3 ccm.py
+```
+
+---
+
+## Konfiguration (`ccm.ini`)
+
+Die Datei wird im **Verzeichnis des Skripts** gesucht (nicht im aktuellen Arbeitsverzeichnis).
+`~`, `$HOME`/`${HOME}` und `%LOCALAPPDATA%` werden in Pfaden aufgelöst.
+
+```ini
+[SETUP]
+; Pfad pro Betriebssystem – ccm.py wählt automatisch den passenden.
+ShooterGame_Win=C:\Users\DeinName\AppData\Local\ShooterGame
+ShooterGame_Linux=/media/a/SteamLibrary/steamapps/common/ARK Survival Ascended/ShooterGame
+
+; Fallback, falls der plattformspezifische Schlüssel fehlt
+ShooterGame=/media/a/SteamLibrary/steamapps/common/ARK Survival Ascended/ShooterGame
+
+[SAVES]
+; Basisname der Erst-Sicherung (ohne .zip)
+initial=initial
+; Sicherungsordner, relativ zum Skriptverzeichnis
+dir=saves
+
+[LAUNCH]
+; steam | proton | wine
+method=steam
+; nur bei method=wine
+wine_prefix=~/.wine
+```
+
+| Schlüssel | Bedeutung |
+|---|---|
+| `ShooterGame_Win` / `ShooterGame_Linux` | Pfad zum `ShooterGame`-Ordner je System |
+| `ShooterGame` | Fallback, wenn der systemspezifische Schlüssel leer ist |
+| `initial` | Name der automatischen Erst-Sicherung |
+| `dir` | Sicherungsordner (relativ zum Skript oder absolut) |
+| `method` | `steam` (Standard), `proton` oder `wine` (Proton/Wine nur unter Linux) |
+| `wine_prefix` | Wine-Prefix für `method=wine` |
+
+**Startmethoden**
+
+- `steam` – startet über `steam://rungameid/2399830` (beide Systeme)
+- `proton` – sucht die neueste Proton-Version und startet `ArkAscended.exe` mit `STEAM_COMPAT_*`-Variablen
+- `wine` – startet `ArkAscended.exe` direkt über `wine`/`wine64`
+
+---
+
+## Bedienungsanleitung
+
+### Neue Sicherung erstellen
+
+1. Im Feld **NEUE SICHERUNG** einen Namen eintragen (mindestens **10 Zeichen**).
+   Beim Start wird automatisch `JJJJ-MM-TT #N Backup` vorgeschlagen.
+2. Auf **Sicherung erstellen** klicken.
+
+Der Name wird automatisch eindeutig gemacht (`Name (2)`, `Name (3)`, …).
+Die ZIP-Datei landet im Ordner `saves/` neben dem Skript.
+ARK muss dafür **beendet** sein – unter Windows sind sonst Dateien gesperrt.
+
+### Sicherung auswählen
+
+Das Dropdown **VORHANDENE SICHERUNGEN** listet alle ZIPs in `saves/`.
+Bei Auswahl wird ein neuer Name vorgeschlagen: das Datum wird auf **heute** gesetzt und
+der Zähler auf `#1` zurückgesetzt (bzw. erhöht, wenn der Name schon existiert).
+
+### Wiederherstellen
+
+1. Sicherung im Dropdown wählen.
+2. **Wiederherstellen** klicken.
+
+Der Ablauf: ZIP in ein Temp-Verzeichnis entpacken → alte ARK-Ordner löschen → neue Dateien
+verschieben. Schlägt etwas fehl, erscheint ein Fehlerdialog statt eines halbfertigen Zustands.
+ARK muss beendet sein.
+
+### Duplizieren
+
+Erzeugt eine Kopie der gewählten Sicherung als `… (Copy)`.
+
+### Ordner öffnen
+
+Öffnet `saves/` im Dateimanager (`explorer` unter Windows, `xdg-open` unter Linux).
+
+### ARK starten
+
+Startet den Client über die in `ccm.ini` konfigurierte Methode.
+Nach dem Beenden fragt CCM, ob die aktuelle Konfiguration gesichert werden soll
+(Dateiname: `JJJJ-MM-TT #N AutoSave`).
+
+### Statusanzeige
+
+`● läuft | CPU: … % | RAM: … MB` – alle 3 Sekunden aktualisiert.
+`○ ARK läuft nicht.` wenn kein ARK-Prozess gefunden wird.
+
+---
+
+## Wo liegen die Daten?
+
+```
+ARK_CCM/                 ← Programmverzeichnis
+├── ccm.py               Hauptprogramm
+├── ccm.bat              Start (Windows)
+├── ccm.sh               Start (Linux)
+├── ccm.ini              Konfiguration
+├── screenshot.png       Dieses Bild
+└── saves/               ZIP-Sicherungen (wird automatisch angelegt)
+
+<ShooterGame>/Saved/     ← gesicherte ARK-Ordner
+├── Config/
+├── DinoExports/
+├── LocalProfiles/
+├── SavedArksLocal/
+└── SaveGames/
+```
+
+Standardpfade für `ShooterGame`:
+
+- Windows: `%LOCALAPPDATA%\ShooterGame`
+- Linux (Steam/Proton): `~/.steam/steam/steamapps/common/ARK Survival Ascended/ShooterGame`
+
+---
+
+## Plattformübergreifend
+
+- ZIP-Einträge werden immer mit `/` geschrieben – eine unter Windows erstellte Sicherung
+  lässt sich unter Linux korrekt entpacken (und umgekehrt).
+- Ältere Sicherungen mit `\` als Trenner werden beim Wiederherstellen automatisch normalisiert.
+- `saves/` ist relativ zum Skript, d. h. Windows und Linux können auf einer gemeinsamen
+  Partition denselben Sicherungsordner nutzen (z. B. `A:\Programs\ARK_CCM\saves` und
+  `/media/a/Programs/ARK_CCM/saves`).
+
+---
+
+## Fehlerbehebung
+
+| Problem | Ursache / Lösung |
+|---|---|
+| „ARK CCM läuft bereits“ | Zweite Instanz blockiert (Single-Instance-Schutz). Erstes Fenster schließen. |
+| `ModuleNotFoundError: psutil` | `python -m pip install psutil` |
+| `ModuleNotFoundError: tkinter` | tkinter-Paket nachinstallieren (Linux) bzw. python.org-Installer nutzen |
+| „Name muss mindestens 10 Zeichen lang sein“ | Namenslänge prüfen |
+| Sicherung schlägt fehl, ARK läuft noch | ARK beenden – unter Windows sind offene Dateien gesperrt |
+| „ARK-Installationsverzeichnis nicht gefunden“ | `ShooterGame_Linux` / `ShooterGame_Win` in `ccm.ini` prüfen |
+| GUI zu klein / unscharf (Windows, 4K) | DPI-Awareness ist aktiv; sonst Windows-Skalierung prüfen |
+
+Bei großen Sicherungen (mehrere Hundert MB) blockiert die Oberfläche während des Packens
+kurzzeitig – das ist normal, es gibt noch keine Fortschrittsanzeige.
+
+---
+
+## Hinweis
+
+Inoffizielles Hilfswerkzeug, nicht mit Studio Wildcard oder Snail Games verbunden.
+Vor dem Wiederherstellen empfiehlt sich eine zusätzliche Sicherung des aktuellen Zustands.
+
+Es ist derzeit **keine Lizenz** hinterlegt – ohne `LICENSE`-Datei gilt standardmäßig
+„alle Rechte vorbehalten“.

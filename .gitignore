@@ -1,0 +1,63 @@
+# ---------------------------------------------------------------
+# ARK ASA - Client Config Save Manager
+# Ins Repo gehören nur die Programmdateien (ccm.*, README, Bild).
+# Alles andere - vor allem Sicherungen - bleibt lokal.
+# ---------------------------------------------------------------
+
+# --- Sicherungen und Daten (niemals committen) ---
+saves/
+*.zip
+
+# --- Alte Versionen / Archiv ---
+_old/
+*.bak
+*.bak-*
+ccm~*.py
+
+# --- Hilfs- und Fremdverzeichnisse ---
+script/
+pylinux/
+.venv/
+venv/
+env/
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# --- Editor / IDE / Agenten ---
+.vscode/
+.idea/
+.kilo/
+.continue/
+.pi/
+*.swp
+*.swo
+*~
+.claude/
+.cursor/
+
+# --- Betriebssystem ---
+.DS_Store
+._*
+Thumbs.db
+ehthumbs.db
+desktop.ini
+$RECYCLE.BIN/
+
+# --- Logs / Temporäres ---
+*.log
+*.tmp
+*.temp
+*.pid
+*.lock
