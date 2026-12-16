@@ -761,11 +761,14 @@ _ARK_EXE_NAMES = {"arkascended", "arkascended.exe", "shootergame.exe"}
 def _is_ark_process(name, exe, cmdline):
     """Prüft, ob ein Prozess der ARK-Client ist.
 
-    Absichtlich streng: Prozessname/-pfad werden geprüft, in der Kommandozeile
-    zählt nur ein Argument, das die ausführbare Datei SELBST ist (z. B. bei
-    Proton: "proton run …/Binaries/Win64/ArkAscended.exe"). Ein blosses
-    Vorkommen des Pfades (Shell, Editor, Backup-Tool) darf NICHT matchen -
-    sonst würde der Stop-Button fremde Prozesse beenden.
+    Es zählen nur Prozessname, Exe-Pfad und argv[0]. Grund: Steam-Runtime-
+    Wrapper (srt-bwrap, pv-adverb, reaper) übergeben die KOMPLETTE
+    Kind-Kommandozeile als eigene Argumente - der ARK-Pfad steht dort also
+    mitten in argv. Würde man alle Argumente prüfen, hielte man diese Wrapper
+    für ARK und der Stop-Button würde Steam-Infrastruktur beenden.
+
+    Für Proton/Wine genügt der Name: Wine setzt den Prozessnamen auf den
+    Windows-Exe-Namen ("ArkAscended.exe").
     """
     def base_of(value):
         return value.replace("\\", "/").rsplit("/", 1)[-1].strip().lower()
@@ -777,8 +780,8 @@ def _is_ark_process(name, exe, cmdline):
         if base in _ARK_EXE_NAMES or "arkascended" in base or base.startswith("shootergame"):
             return True
 
-    for arg in (cmdline or []):
-        if base_of(arg or "") in _ARK_EXE_NAMES:
+    if cmdline:
+        if base_of(cmdline[0] or "") in _ARK_EXE_NAMES:
             return True
 
     return False
@@ -822,29 +825,101 @@ def _ark_processes():
 
 
 def _proc_label(proc):
-    """Anzeigename für Dialoge (Name, sonst PID)."""
+    """Anzeigename für Dialoge.
+
+    Unter Proton/Wine heißt der ARK-Prozess nicht selten "GameThread" o. ä. -
+    dann hilft der Exe-Name aus argv[0] weiter ("ArkAscended.exe").
+    """
     try:
-        return proc.name()
+        name = proc.name()
     except (psutil.NoSuchProcess, psutil.AccessDenied):
-        return "unbekannt"
+        name = "unbekannt"
+
+    lowered = (name or "").lower()
+    if "arkascended" in lowered or "shootergame" in lowered:
+        return name
+
+    try:
+        cmdline = proc.cmdline()
+    except (psutil.NoSuchProcess, psutil.AccessDenied, OSError):
+        cmdline = []
+    if cmdline:
+        base = os.path.basename(cmdline[0].replace("\\", "/"))
+        if base and base.lower() != lowered:
+            return f"{name} ({base})" if name else base
+
+    return name or "unbekannt"
+
+
+_ark_cpu_procs = {}     # PID -> psutil.Process, hält die cpu_percent-Baseline
 
 
 def _ark_status():
-    """Ein Prozess-Scan: (läuft, CPU%, RAM-MB). Von GUI und AutoSave genutzt."""
+    """Ein Prozess-Scan: (läuft, CPU%, RAM-MB) über ALLE ARK-Prozesse.
+
+    Zwei Fallen, die hier bewusst umgangen werden:
+
+    1. cpu_percent() ohne vorherigen Aufruf liefert 0.0 %, weil psutil einen
+       Referenzpunkt braucht. Die Process-Objekte werden deshalb in
+       _ark_cpu_procs gemerkt und wiederverwendet; beim ersten Sehen wird mit
+       kurzem Messintervall sofort ein echter Wert ermittelt.
+    2. Nicht nur den ersten Treffer auswerten: nach einem Absturz bleiben
+       hängende Restprozesse übrig, die (kleinere PID) zuerst gefunden werden
+       und 0 % CPU zeigen, während das eigentliche Spiel weiterläuft. Daher
+       werden CPU und RAM über alle gefundenen ARK-Prozesse summiert.
+    """
     procs = _ark_processes()
     if not procs:
+        _ark_cpu_procs.clear()
         return False, 0.0, 0.0
-    try:
-        proc = procs[0]
-        return True, proc.cpu_percent(), proc.memory_info().rss / (1024 * 1024)
-    except (psutil.NoSuchProcess, psutil.AccessDenied):
-        return True, 0.0, 0.0
+
+    total_cpu = 0.0
+    total_ram = 0.0
+    seen = set()
+
+    for proc in procs:
+        seen.add(proc.pid)
+        try:
+            tracked = _ark_cpu_procs.get(proc.pid)
+            # Neuer Prozess (oder PID neu vergeben: process_iter liefert dann
+            # ein anderes Objekt) -> Referenzpunkt setzen und den bereits
+            # gemessenen Wert direkt verwenden.
+            if tracked is None or tracked is not proc:
+                total_cpu += proc.cpu_percent(interval=0.1)
+                _ark_cpu_procs[proc.pid] = proc
+            else:
+                total_cpu += tracked.cpu_percent(interval=None)
+            total_ram += proc.memory_info().rss / (1024 * 1024)
+        except (psutil.NoSuchProcess, psutil.AccessDenied, psutil.ZombieProcess):
+            _ark_cpu_procs.pop(proc.pid, None)
+            continue
+
+    for pid in [p for p in _ark_cpu_procs if p not in seen]:
+        _ark_cpu_procs.pop(pid, None)
+
+    return True, total_cpu, total_ram
+
+
+def _fmt_ram(mb):
+    """RAM lesbar machen - ARK braucht mehrere GB."""
+    if mb >= 1024:
+        return f"{mb / 1024:.1f} GB"
+    return f"{mb:.0f} MB"
 
 
 def _set_status_label(running, cpu=0.0, ram=0.0):
-    """Statuszeile in der ARK-Client-Karte aktualisieren."""
+    """Statuszeile in der ARK-Client-Karte aktualisieren.
+
+    CPU wird wie in top/htop angezeigt: 100 % = eine volle CPU, auf
+    Mehrkernern also auch mehr als 100 %. Der Wert in Klammern ist der Anteil
+    an der Gesamtleistung der Maschine.
+    """
     if running:
-        resource_label.config(text=f"●  läuft | CPU: {cpu:.1f}% | RAM: {ram:.1f} MB", foreground=ACCENT)
+        cores = psutil.cpu_count(logical=True) or 1
+        resource_label.config(
+            text=(f"●  läuft | CPU: {cpu:.1f}% ({cpu / cores:.1f}% gesamt) "
+                  f"| RAM: {_fmt_ram(ram)}"),
+            foreground=ACCENT)
     else:
         resource_label.config(text="○  ARK läuft nicht.", foreground=MUTED)
 

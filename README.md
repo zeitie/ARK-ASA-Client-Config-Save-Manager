@@ -20,7 +20,7 @@ Läuft unter **Windows und Linux**, Sicherungen sind zwischen beiden Systemen au
 - **ARK starten** per Steam-URI, Proton oder Wine
 - **ARK vollständig beenden**: beendet auch hängende Restprozesse, die einen Neustart blockieren
 - **AutoSave-Angebot** nach dem Beenden des Clients
-- **Live-Status** des ARK-Prozesses (CPU, RAM)
+- **Live-Status** des ARK-Prozesses (CPU-Last und RAM-Bedarf)
 - **Selbstschließende Meldungen**: reine Infos verschwinden nach 10 Sekunden von selbst
 - **Single-Instance-Schutz**: es läuft immer nur ein CCM-Fenster
 
@@ -207,14 +207,39 @@ schließen, wenn es noch reagiert. Für dieses gewollte Beenden wird **kein**
 AutoSave angeboten.
 
 Die Erkennung ist bewusst streng: Es zählt nur ein Prozess, der selbst
-`ArkAscended`/`ShooterGame` **ist** – nicht ein Prozess, der den ARK-Pfad nur
-in seiner Kommandozeile erwähnt (Shell, Editor, Backup-Tool). So kann der Button
-keine fremden Programme beenden.
+`ArkAscended`/`ShooterGame` **ist** (Name, Exe-Pfad oder `argv[0]`) – nicht ein
+Prozess, der den ARK-Pfad nur irgendwo in seiner Kommandozeile erwähnt. Das ist
+wichtig, weil Steam-Runtime-Wrapper (`srt-bwrap`, `pv-adverb`, `reaper`) die
+komplette Spiel-Kommandozeile als eigene Argumente tragen – ohne diese Regel
+würde der Button Steam-Infrastruktur beenden. Zur Kontrolle zeigt der Dialog zu
+jedem Prozess PID, Namen und Exe-Pfad, und CCM beendet nie sich selbst oder den
+Prozess, aus dem es gestartet wurde.
 
 ### Statusanzeige
 
-`● läuft | CPU: … % | RAM: … MB` – alle 3 Sekunden aktualisiert.
-`○ ARK läuft nicht.` wenn kein ARK-Prozess gefunden wird.
+```
+●  läuft | CPU: 391.2% (12.2% gesamt) | RAM: 8.4 GB
+○  ARK läuft nicht.
+```
+
+Alle 3 Sekunden aktualisiert.
+
+- **CPU** – Summe über alle ARK-Prozesse. 100 % bedeutet eine voll ausgelastete
+  CPU (wie bei `top`/`htop`), auf Mehrkernsystemen daher auch deutlich mehr als 100 %.
+- **(… % gesamt)** – Anteil an der Gesamtleistung aller Kerne (CPU ÷ Kernanzahl).
+- **RAM** – belegter physischer Speicher (RSS), ab 1024 MB in GB.
+- Der erste Wert nach dem Start von ARK ist sofort gültig; es erscheint kein
+  dauerhaftes `0.0 %`.
+
+Ausgewertet werden **alle** ARK-Prozesse, nicht nur der erste Treffer. Nach einem
+Absturz bleiben manchmal hängende Reste übrig (kleinere PID, 0 % CPU) – würde nur
+der erste Treffer zählen, stünde bei laufendem Spiel dauerhaft `CPU: 0.0 %`.
+
+**Erkennung unter Proton/Wine:** Das Spiel heißt dort oft nicht `ArkAscended.exe`
+(beispielsweise Prozessname `GameThread`, Exe `wine64-preloader`). CCM erkennt es
+am ersten Kommandozeilen-Argument (`argv[0]` = `…\ArkAscended.exe`). Steam-Runtime-
+Wrapper wie `pv-adverb` oder `srt-bwrap` übergeben die Spiel-Kommandozeile als
+eigene Argumente – sie werden bewusst **nicht** als ARK gewertet.
 
 ### Meldungen
 
