@@ -570,6 +570,125 @@ def launch_ark():
 
 
 # ---------------------------------------------------------
+# ARK vollständig beenden (Stop-Button)
+# ---------------------------------------------------------
+_STOP_GRACE = 6.0     # Sekunden für sauberes Beenden (SIGTERM / WM_CLOSE)
+_STOP_FORCE = 4.0     # Sekunden nach hartem Kill, bevor aufgegeben wird
+
+
+def _still_alive(procs):
+    """Noch laufende Prozesse - Zombies gelten als beendet (nicht mehr startbar störend)."""
+    alive = []
+    for proc in procs:
+        try:
+            if proc.is_running() and proc.status() != psutil.STATUS_ZOMBIE:
+                alive.append(proc)
+        except psutil.NoSuchProcess:
+            continue
+        except psutil.AccessDenied:
+            alive.append(proc)
+    return alive
+
+
+def _terminate_ark_processes(procs):
+    """Erst regulär beenden, dann hart abbrechen.
+
+    psutil bildet das plattformabhängig ab: unter Linux SIGTERM -> SIGKILL,
+    unter Windows zweimal TerminateProcess (ein "höfliches" WM_CLOSE bietet
+    psutil nicht - bei hängenden Prozessen hilft es ohnehin selten).
+
+    Liefert (beendet, übrig, verweigert).
+    """
+    pending, denied = [], []
+    for proc in procs:
+        try:
+            proc.terminate()
+            pending.append(proc)
+        except psutil.NoSuchProcess:
+            continue
+        except psutil.AccessDenied:
+            denied.append(proc)
+        except Exception:
+            pending.append(proc)
+
+    gone, alive = psutil.wait_procs(pending, timeout=_STOP_GRACE)
+
+    if alive:
+        for proc in alive:
+            try:
+                proc.kill()
+            except psutil.NoSuchProcess:
+                continue
+            except psutil.AccessDenied:
+                denied.append(proc)
+            except Exception:
+                pass
+        gone2, alive = psutil.wait_procs(alive, timeout=_STOP_FORCE)
+        gone = list(gone) + list(gone2)
+
+    return gone, _still_alive(alive), denied
+
+
+def stop_ark():
+    """Alle ARK-Prozesse beenden - auch Reste, die einen Neustart blockieren."""
+    global _ark_was_running, _autosave_offered
+
+    procs = _ark_processes()
+    if not procs:
+        messagebox.showinfo("ARK beenden", "Es läuft kein ARK-Prozess.")
+        return
+
+    detail = "\n".join(f"  • PID {p.pid}  {_proc_label(p)}" for p in procs[:10])
+    if len(procs) > 10:
+        detail += f"\n  … und {len(procs) - 10} weitere"
+
+    if not messagebox.askyesno(
+        "ARK beenden",
+        f"{len(procs)} ARK-Prozess(e) gefunden:\n\n{detail}\n\n"
+        "Noch nicht gespeicherter Spielfortschritt geht verloren.\n"
+        "Alle ARK-Prozesse wirklich beenden?"
+    ):
+        return
+
+    btn_stop.config(state="disabled")
+    btn_launch.config(state="disabled")
+    resource_label.config(text="●  Beende ARK …", foreground=AMBER)
+    root.update_idletasks()
+
+    try:
+        gone, alive, denied = _terminate_ark_processes(procs)
+        # Gewolltes Beenden: kein AutoSave-Angebot für dieses "Spielende"
+        _ark_was_running = False
+        _autosave_offered = True
+    finally:
+        btn_stop.config(state="normal")
+        btn_launch.config(state="normal")
+
+    _set_status_label(*_ark_status())
+
+    if not alive and not denied:
+        messagebox.showinfo(
+            "ARK beendet",
+            f"ARK wurde vollständig beendet ({len(gone)} Prozess(e)).\n\n"
+            "Der Client kann jetzt neu gestartet werden."
+        )
+        return
+
+    lines = [f"  • PID {p.pid}  {_proc_label(p)}" for p in alive]
+    lines += [f"  • PID {p.pid}  {_proc_label(p)}  (kein Zugriff)" for p in denied]
+    hint = ""
+    if denied:
+        hint = ("\n\nFehlende Rechte: CCM unter Windows als Administrator starten"
+                if IS_WINDOWS else
+                "\n\nFehlende Rechte: CCM mit den Rechten des ARK-Benutzers starten")
+    messagebox.showerror(
+        "ARK läuft weiter",
+        f"{len(alive) + len(denied)} Prozess(e) konnten nicht beendet werden:\n\n"
+        + "\n".join(lines) + hint
+    )
+
+
+# ---------------------------------------------------------
 # Automatische Sicherung nach Spielende
 # ---------------------------------------------------------
 def _auto_save_name():
@@ -606,21 +725,83 @@ def _detect_ark_exit(running):
 # ---------------------------------------------------------
 # Systemressourcen anzeigen
 # ---------------------------------------------------------
-def _ark_status():
-    """Ein Prozess-Scan: (läuft, CPU%, RAM-MB). Von GUI und AutoSave genutzt."""
-    for proc in psutil.process_iter(['name', 'cpu_percent', 'memory_info', 'exe', 'cmdline']):
+# Namen, unter denen der ARK-Client als Prozess auftritt
+_ARK_EXE_NAMES = {"arkascended", "arkascended.exe", "shootergame.exe"}
+
+
+def _is_ark_process(name, exe, cmdline):
+    """Prüft, ob ein Prozess der ARK-Client ist.
+
+    Absichtlich streng: Prozessname/-pfad werden geprüft, in der Kommandozeile
+    zählt nur ein Argument, das die ausführbare Datei SELBST ist (z. B. bei
+    Proton: "proton run …/Binaries/Win64/ArkAscended.exe"). Ein blosses
+    Vorkommen des Pfades (Shell, Editor, Backup-Tool) darf NICHT matchen -
+    sonst würde der Stop-Button fremde Prozesse beenden.
+    """
+    def base_of(value):
+        return value.replace("\\", "/").rsplit("/", 1)[-1].strip().lower()
+
+    for value in (name, exe):
+        base = base_of(value or "")
+        if not base:
+            continue
+        if base in _ARK_EXE_NAMES or "arkascended" in base or base.startswith("shootergame"):
+            return True
+
+    for arg in (cmdline or []):
+        if base_of(arg or "") in _ARK_EXE_NAMES:
+            return True
+
+    return False
+
+
+def _ark_processes():
+    """Alle laufenden ARK-Client-Prozesse liefern, auch Reste im Hintergrund.
+
+    Wird von Statusanzeige, AutoSave-Watcher, Sicherungs-Sperre und dem
+    Stop-Button genutzt, damit überall dieselbe Erkennung greift.
+    """
+    found = []
+    own_pid = os.getpid()
+    for proc in psutil.process_iter(['name', 'exe', 'cmdline']):
         try:
-            name = (proc.info['name'] or "").lower()
-            exe = (proc.info['exe'] or "").lower()
-            cmd = " ".join(proc.info['cmdline'] or []).lower()
-
-            if "arkascended" in name or "arkascended" in exe or "arkascended" in cmd:
-                return True, proc.cpu_percent(), proc.memory_info().rss / (1024 * 1024)
-
+            if proc.pid == own_pid:
+                continue
+            if _is_ark_process(proc.info['name'], proc.info['exe'], proc.info['cmdline']):
+                found.append(proc)
+        except (psutil.NoSuchProcess, psutil.AccessDenied, psutil.ZombieProcess):
+            continue
         except Exception:
             continue
+    return found
 
-    return False, 0.0, 0.0
+
+def _proc_label(proc):
+    """Anzeigename für Dialoge (Name, sonst PID)."""
+    try:
+        return proc.name()
+    except (psutil.NoSuchProcess, psutil.AccessDenied):
+        return "unbekannt"
+
+
+def _ark_status():
+    """Ein Prozess-Scan: (läuft, CPU%, RAM-MB). Von GUI und AutoSave genutzt."""
+    procs = _ark_processes()
+    if not procs:
+        return False, 0.0, 0.0
+    try:
+        proc = procs[0]
+        return True, proc.cpu_percent(), proc.memory_info().rss / (1024 * 1024)
+    except (psutil.NoSuchProcess, psutil.AccessDenied):
+        return True, 0.0, 0.0
+
+
+def _set_status_label(running, cpu=0.0, ram=0.0):
+    """Statuszeile in der ARK-Client-Karte aktualisieren."""
+    if running:
+        resource_label.config(text=f"●  läuft | CPU: {cpu:.1f}% | RAM: {ram:.1f} MB", foreground=ACCENT)
+    else:
+        resource_label.config(text="○  ARK läuft nicht.", foreground=MUTED)
 
 
 # ---------------------------------------------------------
@@ -746,6 +927,9 @@ def _build_icon(kind, color):
         cv.rrect(13, 13, 21, 21, 2, c)
     elif kind == "play":
         cv.tri((7, 5), (7, 19), (19, 12), c)
+    elif kind == "stop":
+        cv.rrect(5, 5, 18, 18, 3, c)
+        cv.rect(9, 9, 14, 14, bg)
     return _png_bytes(cv)
 
 
@@ -754,6 +938,7 @@ def _build_icon(kind, color):
 # ---------------------------------------------------------
 BG, PANEL, PANEL2, ENTRY_BG, BORDER, TEXT, MUTED = "#141a17", "#1d2420", "#28322c", "#101512", "#33403a", "#e6efe8", "#8fa196"
 ACCENT, ACCENT_HOV, ACCENT_PRS, ACCENT_DARK, AMBER, ON_ACCENT = "#8bc34a", "#9ad45c", "#79ad41", "#4c6b30", "#e0b34d", "#10190c"
+DANGER = "#e0574d"
 _FONT = "Segoe UI" if platform.system() == "Windows" else "DejaVu Sans"
 
 
@@ -799,6 +984,7 @@ try:
         "restore": tk.PhotoImage(data=_build_icon("restore", ACCENT)),
         "copy": tk.PhotoImage(data=_build_icon("copy", ACCENT)),
         "play": tk.PhotoImage(data=_build_icon("play", ACCENT)),
+        "stop": tk.PhotoImage(data=_build_icon("stop", DANGER)),
     }
 except tk.TclError:
     ICONS = {}
@@ -1085,7 +1271,12 @@ _section_label(card3, "ARK CLIENT")
 btn_launch = ttk.Button(card3, text="  ARK starten", command=launch_ark)
 if ICONS:
     btn_launch.config(image=ICONS["play"], compound="left")
-btn_launch.grid(row=1, column=0, sticky="w", padx=14, pady=(8, 6))
+btn_launch.grid(row=1, column=0, sticky="w", padx=(14, 6), pady=(8, 6))
+
+btn_stop = ttk.Button(card3, text="  ARK beenden", command=stop_ark)
+if ICONS:
+    btn_stop.config(image=ICONS["stop"], compound="left")
+btn_stop.grid(row=1, column=1, sticky="w", padx=(0, 14), pady=(8, 6))
 
 resource_label = ttk.Label(card3, text="●  Systemressourcen: wird geladen …", style="Status.TLabel", foreground=MUTED, anchor="w")
 resource_label.grid(row=2, column=0, columnspan=2, sticky="we", padx=14, pady=(0, 12))
@@ -1110,19 +1301,7 @@ def suggest_backup_name():
 # Prüft ob der ARK Client läuft
 # ---------------------------------------------------------
 def ark_is_running():
-    for proc in psutil.process_iter(['name', 'exe', 'cmdline']):
-        try:
-            name = (proc.info['name'] or "").lower()
-            exe = (proc.info['exe'] or "").lower()
-            cmd = " ".join(proc.info['cmdline'] or []).lower()
-
-            if "arkascended" in name or "arkascended" in exe or "arkascended" in cmd:
-                return True
-
-        except Exception:
-            pass
-
-    return False
+    return bool(_ark_processes())
 
 
 # ---------------------------------------------------------
@@ -1130,10 +1309,7 @@ def ark_is_running():
 # ---------------------------------------------------------
 def update_resources():
     running, cpu, ram = _ark_status()
-    if running:
-        resource_label.config(text=f"●  läuft | CPU: {cpu:.1f}% | RAM: {ram:.1f} MB", foreground=ACCENT)
-    else:
-        resource_label.config(text="○  ARK läuft nicht.", foreground=MUTED)
+    _set_status_label(running, cpu, ram)
     _detect_ark_exit(running)
     root.after(3000, update_resources)
 

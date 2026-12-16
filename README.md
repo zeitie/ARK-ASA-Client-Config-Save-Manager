@@ -18,6 +18,7 @@ Läuft unter **Windows und Linux**, Sicherungen sind zwischen beiden Systemen au
 - **Automatische Nummerierung** und Datums-Vorschläge für neue Sicherungen
 - **Erst-Sicherung** wird automatisch angelegt, wenn der Sicherungsordner leer ist
 - **ARK starten** per Steam-URI, Proton oder Wine
+- **ARK vollständig beenden**: beendet auch hängende Restprozesse, die einen Neustart blockieren
 - **AutoSave-Angebot** nach dem Beenden des Clients
 - **Live-Status** des ARK-Prozesses (CPU, RAM)
 - **Single-Instance-Schutz**: es läuft immer nur ein CCM-Fenster
@@ -186,6 +187,29 @@ Startet den Client über die in `ccm.ini` konfigurierte Methode.
 Nach dem Beenden fragt CCM, ob die aktuelle Konfiguration gesichert werden soll
 (Dateiname: `JJJJ-MM-TT #N AutoSave`).
 
+### ARK vollständig beenden
+
+Manchmal schließt sich nur das ARK-Fenster, während im Hintergrund Prozesse
+weiterlaufen – ein Neustart ist dann blockiert. Der Button **ARK beenden**
+räumt das auf:
+
+1. CCM ermittelt **alle** ARK-Prozesse (`ArkAscended.exe`, `ShooterGame.exe`,
+   auch Proton-/Wine-Reste) und listet sie mit PID auf.
+2. Nach Bestätigung wird zuerst regulär beendet (Linux: `SIGTERM`, Windows:
+   `TerminateProcess`, 6 Sekunden Karenz).
+3. Was dann noch läuft, wird hart abgebrochen (Linux: `SIGKILL`, Windows:
+   `TerminateProcess` erneut), weitere 4 Sekunden.
+4. Bleiben Prozesse übrig, nennt der Dialog PID und Namen.
+
+Nicht gespeicherter Spielfortschritt geht dabei verloren – ARK vorher normal
+schließen, wenn es noch reagiert. Für dieses gewollte Beenden wird **kein**
+AutoSave angeboten.
+
+Die Erkennung ist bewusst streng: Es zählt nur ein Prozess, der selbst
+`ArkAscended`/`ShooterGame` **ist** – nicht ein Prozess, der den ARK-Pfad nur
+in seiner Kommandozeile erwähnt (Shell, Editor, Backup-Tool). So kann der Button
+keine fremden Programme beenden.
+
 ### Statusanzeige
 
 `● läuft | CPU: … % | RAM: … MB` – alle 3 Sekunden aktualisiert.
@@ -239,6 +263,8 @@ Standardpfade für `ShooterGame`:
 | `ModuleNotFoundError: tkinter` | tkinter-Paket nachinstallieren (Linux) bzw. python.org-Installer nutzen |
 | „Name muss mindestens 10 Zeichen lang sein“ | Namenslänge prüfen |
 | Sicherung schlägt fehl, ARK läuft noch | ARK beenden – unter Windows sind offene Dateien gesperrt |
+| ARK lässt sich nach dem Schließen nicht neu starten | Fenster ist weg, Prozesse laufen weiter → **ARK beenden** drücken |
+| „Prozess(e) konnten nicht beendet werden“ | Rechte fehlen: CCM unter Windows als Administrator starten |
 | „ARK-Installationsverzeichnis nicht gefunden“ | `ShooterGame_Linux` / `ShooterGame_Win` in `ccm.ini` prüfen |
 | GUI zu klein / unscharf (Windows, 4K) | DPI-Awareness ist aktiv; sonst Windows-Skalierung prüfen |
 
