@@ -21,6 +21,7 @@ Läuft unter **Windows und Linux**, Sicherungen sind zwischen beiden Systemen au
 - **ARK vollständig beenden**: beendet auch hängende Restprozesse, die einen Neustart blockieren
 - **AutoSave-Angebot** nach dem Beenden des Clients
 - **Live-Status** des ARK-Prozesses (CPU, RAM)
+- **Selbstschließende Meldungen**: reine Infos verschwinden nach 10 Sekunden von selbst
 - **Single-Instance-Schutz**: es läuft immer nur ein CCM-Fenster
 
 ---
@@ -214,6 +215,17 @@ keine fremden Programme beenden.
 
 `● läuft | CPU: … % | RAM: … MB` – alle 3 Sekunden aktualisiert.
 `○ ARK läuft nicht.` wenn kein ARK-Prozess gefunden wird.
+
+### Meldungen
+
+Erfolgs- und Hinweismeldungen („Sicherung … wurde erstellt“, „ARK wurde über Steam
+gestartet“ …) haben nur einen **OK**-Knopf und **schließen sich nach 10 Sekunden von
+selbst**. Ein Klick ist nicht nötig, die Arbeit kann sofort weitergehen – die Meldung
+blockiert nicht. Der Hinweis unter dem Text zählt die Restzeit herunter;
+`Enter`, `Esc` oder ein Klick auf **OK** schließen sofort.
+
+Rückfragen („Alle ARK-Prozesse wirklich beenden?“) und Fehlermeldungen bleiben stehen,
+bis sie bestätigt werden – dort ist eine Entscheidung nötig.
 
 ---
 

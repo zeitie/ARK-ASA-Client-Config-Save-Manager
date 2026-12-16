@@ -302,8 +302,8 @@ def auto_number_name(base_name):
 # ---------------------------------------------------------
 # Backup erstellen
 # ---------------------------------------------------------
-def create_backup(name):
-    if not name or len(name.strip()) < 10:
+def create_backup(name, validate=True):
+    if not name or (validate and len(name.strip()) < 10):
         messagebox.showerror("Ungültiger Name", "Der Name der Sicherung muss mindestens 10 Zeichen lang sein.")
         return
 
@@ -346,8 +346,7 @@ def create_backup(name):
         return
 
     update_backup_list()
-    messagebox.showinfo("Sicherung", f"Sicherung '{name}' wurde erfolgreich erstellt.")
-
+    show_info("Sicherung", f"Sicherung '{name}' wurde erfolgreich erstellt.")
 
 # ---------------------------------------------------------
 # Sicherung duplizieren
@@ -370,7 +369,7 @@ def duplicate_backup():
 
     shutil.copy(src, dst)
     update_backup_list()
-    messagebox.showinfo("Dupliziert", f"Sicherung wurde dupliziert als:\n{new_name}")
+    show_info("Dupliziert", f"Sicherung wurde dupliziert als:\n{new_name}")
 
 
 # ---------------------------------------------------------
@@ -428,7 +427,7 @@ def restore_backup(name):
                 shutil.move(src_item, dst_item)
             else:
                 shutil.move(src_item, dst_item)
-        messagebox.showinfo("Wiederherstellung", f"Sicherung '{name}' wurde wiederhergestellt.")
+        show_info("Wiederherstellung", f"Sicherung '{name}' wurde wiederhergestellt.")
     except Exception as e:
         messagebox.showerror("Wiederherstellung fehlgeschlagen", f"Fehler:\n{e}")
     finally:
@@ -444,7 +443,8 @@ def create_initial_backup():
             # Beim Start nicht mit Fehlerdialog belästigen - später sichern
             print("Hinweis: ARK läuft, Erst-Sicherung wird übersprungen.", file=sys.stderr)
             return
-        create_backup(INITIAL_SAVE)
+        # validate=False: der Name kommt aus ccm.ini, nicht aus dem Eingabefeld
+        create_backup(INITIAL_SAVE, validate=False)
 
 
 # ---------------------------------------------------------
@@ -566,7 +566,7 @@ def launch_ark():
     if success:
         # Nach einem Start darf das AutoSave-Angebot wieder ausgelöst werden
         _autosave_offered = False
-        messagebox.showinfo("ARK", f"ARK Client wurde über {method.upper()} gestartet.")
+        show_info("ARK", f"ARK Client wurde über {method.upper()} gestartet.")
 
 
 # ---------------------------------------------------------
@@ -602,6 +602,21 @@ def _terminate_ark_processes(procs):
     pending, denied = [], []
     for proc in procs:
         try:
+            # Kurz vor dem Beenden erneut prüfen: schützt vor veralteten
+            # Daten und davor, einen fremden Prozess zu beenden.
+            info = proc.as_dict(attrs=['name', 'exe', 'cmdline'])
+        except psutil.NoSuchProcess:
+            continue
+        except psutil.AccessDenied:
+            denied.append(proc)
+            continue
+
+        if not _is_ark_process(info.get('name'), info.get('exe'), info.get('cmdline')):
+            print(f"Übersprungen: PID {proc.pid} ist kein ARK-Prozess.", file=sys.stderr)
+            continue
+
+        try:
+            print(f"Beende PID {proc.pid} ({_proc_label(proc)})", file=sys.stderr)
             proc.terminate()
             pending.append(proc)
         except psutil.NoSuchProcess:
@@ -629,16 +644,30 @@ def _terminate_ark_processes(procs):
     return gone, _still_alive(alive), denied
 
 
+def _proc_detail(proc):
+    """Zeile für den Bestätigungsdialog: PID, Name und Exe-Pfad (gekürzt)."""
+    name = _proc_label(proc)
+    try:
+        exe = proc.exe()
+    except (psutil.NoSuchProcess, psutil.AccessDenied, OSError):
+        exe = ""
+    if exe and os.path.basename(exe).lower() != name.lower():
+        if len(exe) > 60:
+            exe = "…" + exe[-59:]
+        return f"  • PID {proc.pid}  {name}  ({exe})"
+    return f"  • PID {proc.pid}  {name}"
+
+
 def stop_ark():
     """Alle ARK-Prozesse beenden - auch Reste, die einen Neustart blockieren."""
     global _ark_was_running, _autosave_offered
 
     procs = _ark_processes()
     if not procs:
-        messagebox.showinfo("ARK beenden", "Es läuft kein ARK-Prozess.")
+        show_info("ARK beenden", "Es läuft kein ARK-Prozess.")
         return
 
-    detail = "\n".join(f"  • PID {p.pid}  {_proc_label(p)}" for p in procs[:10])
+    detail = "\n".join(_proc_detail(p) for p in procs[:10])
     if len(procs) > 10:
         detail += f"\n  … und {len(procs) - 10} weitere"
 
@@ -667,7 +696,7 @@ def stop_ark():
     _set_status_label(*_ark_status())
 
     if not alive and not denied:
-        messagebox.showinfo(
+        show_info(
             "ARK beendet",
             f"ARK wurde vollständig beendet ({len(gone)} Prozess(e)).\n\n"
             "Der Client kann jetzt neu gestartet werden."
@@ -755,6 +784,22 @@ def _is_ark_process(name, exe, cmdline):
     return False
 
 
+def _protected_pids():
+    """Eigene PID und alle Vorfahren - dürfen niemals beendet werden.
+
+    Sicherheitsnetz: Selbst wenn die Erkennung einmal zu weit greift, kann CCM
+    nicht sich selbst oder den Prozess beenden, aus dem es gestartet wurde
+    (Shell, Desktop-Starter, Skript).
+    """
+    protected = {os.getpid()}
+    try:
+        for parent in psutil.Process().parents():
+            protected.add(parent.pid)
+    except (psutil.Error, OSError):
+        pass
+    return protected
+
+
 def _ark_processes():
     """Alle laufenden ARK-Client-Prozesse liefern, auch Reste im Hintergrund.
 
@@ -762,10 +807,10 @@ def _ark_processes():
     Stop-Button genutzt, damit überall dieselbe Erkennung greift.
     """
     found = []
-    own_pid = os.getpid()
+    protected = _protected_pids()
     for proc in psutil.process_iter(['name', 'exe', 'cmdline']):
         try:
-            if proc.pid == own_pid:
+            if proc.pid in protected:
                 continue
             if _is_ark_process(proc.info['name'], proc.info['exe'], proc.info['cmdline']):
                 found.append(proc)
@@ -999,6 +1044,88 @@ def _section_label(card, text):
     lbl = ttk.Label(card, text=text, style="Section.TLabel", anchor="w")
     lbl.grid(row=0, column=0, columnspan=3, sticky="we", padx=14, pady=(10, 0))
     return lbl
+
+
+# ---------------------------------------------------------
+# Info-Dialog, der sich selbst schließt
+# ---------------------------------------------------------
+_INFO_TIMEOUT_MS = 10000        # reine Info-Meldungen schließen nach 10 Sekunden
+_info_dialog = None
+
+
+def show_info(title, message, timeout_ms=_INFO_TIMEOUT_MS):
+    """Info-Dialog mit nur "OK", der sich nach timeout_ms selbst schließt.
+
+    Ersetzt messagebox.showinfo() für reine Erfolgs-/Hinweismeldungen: kein
+    Klick nötig, der Benutzer kann sofort weiterarbeiten (nicht modal).
+    Entscheidungen (askyesno) und Fehler (showerror) bleiben bei messagebox,
+    weil dort eine Reaktion erforderlich ist.
+    """
+    global _info_dialog
+
+    # Offene Meldung schließen, damit sich Hinweise nicht stapeln
+    if _info_dialog is not None:
+        try:
+            _info_dialog.destroy()
+        except tk.TclError:
+            pass
+        _info_dialog = None
+
+    win = tk.Toplevel(root)
+    win.title(title)
+    win.configure(bg=PANEL)
+    win.transient(root)
+    win.resizable(False, False)
+
+    frame = tk.Frame(win, bg=PANEL, highlightbackground=BORDER, highlightthickness=1)
+    frame.pack(fill="both", expand=True)
+
+    tk.Label(frame, text=title, bg=PANEL, fg=TEXT, font=F(11, True),
+             anchor="w").pack(fill="x", padx=18, pady=(14, 4))
+    tk.Label(frame, text=message, bg=PANEL, fg=TEXT, font=F(10), justify="left",
+             anchor="w", wraplength=430).pack(fill="x", padx=18)
+
+    seconds = max(1, int(timeout_ms / 1000))
+
+    def hint_text(rest):
+        return f"Schließt automatisch in {rest} Sekunde{'n' if rest != 1 else ''} …"
+
+    hint = tk.Label(frame, text=hint_text(seconds),
+                    bg=PANEL, fg=MUTED, font=F(8), anchor="w")
+    hint.pack(fill="x", padx=18, pady=(8, 0))
+
+    def close(*_args):
+        global _info_dialog
+        if _info_dialog is win:
+            _info_dialog = None
+        try:
+            win.destroy()
+        except tk.TclError:
+            pass
+
+    def countdown(rest):
+        if rest > 0:
+            hint.config(text=hint_text(rest))
+            win.after(1000, countdown, rest - 1)
+
+    ttk.Button(frame, text="OK", style="Primary.TButton",
+               command=close).pack(fill="x", padx=18, pady=(10, 14))
+
+    win.protocol("WM_DELETE_WINDOW", close)
+    win.bind("<Return>", close)
+    win.bind("<Escape>", close)
+
+    # mittig über dem Hauptfenster positionieren
+    win.update_idletasks()
+    w, h = win.winfo_reqwidth(), win.winfo_reqheight()
+    x = root.winfo_rootx() + max(0, (root.winfo_width() - w) // 2)
+    y = root.winfo_rooty() + max(0, (root.winfo_height() - h) // 3)
+    win.geometry(f"+{x}+{y}")
+    win.lift()
+
+    _info_dialog = win
+    win.after(timeout_ms, close)
+    win.after(1000, countdown, seconds - 1)
 
 
 # ---------------------------------------------------------
