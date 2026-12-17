@@ -39,10 +39,30 @@ Runs on **Windows and Linux**; backups are interchangeable between both systems.
 | Component | Version / Note |
 |---|---|
 | Python | 3.8 or newer (recommended: 3.11+) |
-| tkinter | included with Windows Python from python.org |
+| tkinter | included with Windows Python from python.org; on Windows comes via `tkinter-embed` in the embedded setup |
 | psutil | must be installed separately |
 
 #### Windows
+
+Two variants are supported. **Variant A** (embedded Python, recommended) needs no
+system Python and no PATH changes – everything stays in the program directory.
+
+**Variant A – embedded Python (recommended)**
+
+1. Download the **Windows embeddable package (64-bit)** for Python 3.12 from
+   [python.org](https://www.python.org/downloads/windows/).
+2. Unpack it into the program directory into the folder `python/`, so that
+   `ARK_CCM\python\python.exe` exists.
+3. Put [`get-pip.py`](https://bootstrap.pypa.io/get-pip.py) into that folder
+   (`ARK_CCM\python\get-pip.py`).
+4. Double-click **`install_python312_embed.bat`**. The script generates the
+   `python312._pth`, installs/updates pip and installs the packages `tkinter-embed`
+   and `psutil` into `python/`.
+5. Done – start via `ccm.bat` (see below). `ccm.bat` puts `python\` and
+   `python\Scripts\` in front of `PATH` and always uses the embedded runtime, so no
+   system Python is touched.
+
+**Variant B – regular Python installation**
 
 1. Install Python from [python.org](https://www.python.org/downloads/windows/) and check
    **"Add python.exe to PATH"** (tkinter is included).
@@ -52,10 +72,12 @@ Runs on **Windows and Linux**; backups are interchangeable between both systems.
    python -m pip install psutil
    ```
 
-3. Done – start via `ccm.bat` (see below).
+3. Done – start via `ccm.bat` (see below). Without a `python/` folder, `ccm.bat`
+   falls back to the `python` found in `PATH`.
 
 > Note: The Microsoft Store build of Python does not always include tkinter.
-> If `import tkinter` fails, use the installer from python.org.
+> If `import tkinter` fails, use the installer from python.org (variant B) or the
+> embedded setup (variant A).
 
 #### Linux
 
@@ -82,7 +104,8 @@ pip install psutil
 #### Windows
 
 Easiest by double-clicking **`ccm.bat`**. The script first changes to its own directory
-so that `ccm.ini` and `saves/` are always found.
+so that `ccm.ini` and `saves/` are always found, and puts the embedded runtime in
+`python\` (if present) in front of `PATH`.
 
 Alternatively, in Command Prompt:
 
@@ -253,6 +276,8 @@ ARK_CCM/                 ← Program directory
 ├── ccm.sh               Start (Linux)
 ├── ccm.ini              Configuration
 ├── screenshot.png       This image
+├── install_python312_embed.bat  Embedded Python setup (Windows, optional)
+├── python/              Embedded Python runtime (Windows, optional, not in repo)
 └── saves/               ZIP backups (created automatically)
 
 <ShooterGame>/Saved/     ← ARK folders to back up
@@ -283,8 +308,9 @@ Default paths for `ShooterGame`:
 | Problem | Cause / Solution |
 |---|---|
 | "ARK CCM is already running" | Second instance blocked (single-instance protection). Close the first window. |
-| `ModuleNotFoundError: psutil` | `python -m pip install psutil` |
-| `ModuleNotFoundError: tkinter` | Install tkinter package (Linux) or use python.org installer |
+| `ModuleNotFoundError: psutil` | `python -m pip install psutil` – or rerun `install_python312_embed.bat` (Windows, embedded) |
+| `ModuleNotFoundError: tkinter` | Install tkinter package (Linux), use the python.org installer, or run `install_python312_embed.bat` (Windows, embedded) |
+| `ccm.bat` starts the wrong Python (Windows) | The embedded variant needs `python\python.exe`; otherwise remove `python\` to use the Python from `PATH` |
 | "Name must be at least 10 characters long" | Check name length |
 | Backup fails, ARK is still running | Close ARK – on Windows, open files are locked |
 | ARK cannot be restarted after closing | Window is gone, processes still running → press **Terminate ARK** |
@@ -349,10 +375,30 @@ Läuft unter **Windows und Linux**, Sicherungen sind zwischen beiden Systemen au
 | Komponente | Version / Hinweis |
 |---|---|
 | Python | 3.8 oder neuer (empfohlen: 3.11+) |
-| tkinter | bei Windows-Python von python.org enthalten |
+| tkinter | bei Windows-Python von python.org enthalten; unter Windows liefert es im embedded-Setup `tkinter-embed` |
 | psutil | muss zusätzlich installiert werden |
 
 ### Windows
+
+Es gibt zwei Wege. **Variante A** (embedded Python, empfohlen) braucht kein
+System-Python und keine PATH-Änderung – alles bleibt im Programmverzeichnis.
+
+**Variante A – embedded Python (empfohlen)**
+
+1. Das **Windows embeddable package (64-bit)** für Python 3.12 von
+   [python.org](https://www.python.org/downloads/windows/) herunterladen.
+2. Ins Programmverzeichnis in den Ordner `python/` entpacken, so dass
+   `ARK_CCM\python\python.exe` existiert.
+3. [`get-pip.py`](https://bootstrap.pypa.io/get-pip.py) in diesen Ordner legen
+   (`ARK_CCM\python\get-pip.py`).
+4. **`install_python312_embed.bat`** per Doppelklick starten. Das Skript erzeugt die
+   `python312._pth`, installiert/aktualisiert pip und installiert die Pakete
+   `tkinter-embed` und `psutil` nach `python/`.
+5. Fertig – Start über `ccm.bat` (siehe unten). `ccm.bat` stellt `python\` und
+   `python\Scripts\` vor den `PATH` und nutzt damit immer die embedded Laufzeit;
+   ein System-Python wird nicht angefasst.
+
+**Variante B – reguläre Python-Installation**
 
 1. Python von [python.org](https://www.python.org/downloads/windows/) installieren und dabei
    **„Add python.exe to PATH“** anhaken (tkinter ist enthalten).
@@ -362,10 +408,12 @@ Läuft unter **Windows und Linux**, Sicherungen sind zwischen beiden Systemen au
    python -m pip install psutil
    ```
 
-3. Fertig – Start über `ccm.bat` (siehe unten).
+3. Fertig – Start über `ccm.bat` (siehe unten). Ohne `python/`-Ordner fällt `ccm.bat`
+   auf das `python` aus dem `PATH` zurück.
 
 > Hinweis: Der Microsoft-Store-Build von Python enthält tkinter nicht immer.
-> Falls `import tkinter` fehlschlägt, den Installer von python.org verwenden.
+> Falls `import tkinter` fehlschlägt, den Installer von python.org (Variante B) oder
+> das embedded-Setup (Variante A) verwenden.
 
 ### Linux
 
@@ -392,7 +440,8 @@ pip install psutil
 ### Windows
 
 Am einfachsten per Doppelklick auf **`ccm.bat`**. Das Skript wechselt zuerst in sein
-eigenes Verzeichnis, damit `ccm.ini` und `saves/` immer gefunden werden.
+eigenes Verzeichnis, damit `ccm.ini` und `saves/` immer gefunden werden, und stellt die
+embedded Laufzeit in `python\` (falls vorhanden) vor den `PATH`.
 
 Alternativ in der Eingabeaufforderung:
 
@@ -579,6 +628,8 @@ ARK_CCM/                 ← Programmverzeichnis
 ├── ccm.sh               Start (Linux)
 ├── ccm.ini              Konfiguration
 ├── screenshot.png       Dieses Bild
+├── install_python312_embed.bat  Embedded-Python-Setup (Windows, optional)
+├── python/              Embedded Python-Laufzeit (Windows, optional, nicht im Repo)
 └── saves/               ZIP-Sicherungen (wird automatisch angelegt)
 
 <ShooterGame>/Saved/     ← gesicherte ARK-Ordner
@@ -612,8 +663,9 @@ Standardpfade für `ShooterGame`:
 | Problem | Ursache / Lösung |
 |---|---|
 | „ARK CCM läuft bereits“ | Zweite Instanz blockiert (Single-Instance-Schutz). Erstes Fenster schließen. |
-| `ModuleNotFoundError: psutil` | `python -m pip install psutil` |
-| `ModuleNotFoundError: tkinter` | tkinter-Paket nachinstallieren (Linux) bzw. python.org-Installer nutzen |
+| `ModuleNotFoundError: psutil` | `python -m pip install psutil` – oder `install_python312_embed.bat` erneut ausführen (Windows, embedded) |
+| `ModuleNotFoundError: tkinter` | tkinter-Paket nachinstallieren (Linux), python.org-Installer nutzen oder `install_python312_embed.bat` (Windows, embedded) |
+| `ccm.bat` startet das falsche Python (Windows) | Für die embedded-Variante muss `python\python.exe` existieren; sonst `python\` entfernen, damit das Python aus dem `PATH` genutzt wird |
 | „Name muss mindestens 10 Zeichen lang sein“ | Namenslänge prüfen |
 | Sicherung schlägt fehl, ARK läuft noch | ARK beenden – unter Windows sind offene Dateien gesperrt |
 | ARK lässt sich nach dem Schließen nicht neu starten | Fenster ist weg, Prozesse laufen weiter → **ARK beenden** drücken |

@@ -22,6 +22,8 @@ venv/
 env/
 
 # --- Python ---
+# Embedded Laufzeit (install_python312_embed.bat entpackt nach python/)
+python/
 __pycache__/
 *.py[cod]
 *$py.class
