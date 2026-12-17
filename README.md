@@ -1,5 +1,321 @@
 # ARK ASA – Client Config Save Manager (CCM)
 
+[English](#english) | [Deutsch](#deutsch)
+
+---
+
+## English
+
+A small GUI tool for backing up and restoring **ARK: Survival Ascended client configuration** – save games, characters, maps, mod settings, and config files.
+
+Runs on **Windows and Linux**; backups are interchangeable between both systems.
+
+`Python 3.8+` · `tkinter` · `psutil` · License: [MIT](LICENSE)
+
+![CCM Screenshot](screenshot.png)
+
+---
+
+### Features
+
+- **Backup**: packs `Config`, `DinoExports`, `LocalProfiles`, `SavedArksLocal`, and `SaveGames` from `ShooterGame/Saved` into a ZIP file
+- **Restore**: safe restore via a temp directory, including path traversal protection
+- **Duplicate** existing backups
+- **Automatic numbering** and date suggestions for new backups
+- **Initial backup** is automatically created if the backup folder is empty
+- **Launch ARK** via Steam URI, Proton, or Wine
+- **Fully terminate ARK**: also ends hanging residual processes that block restarts
+- **Auto-save prompt** after closing the client
+- **Live status** of ARK process (CPU load and RAM usage)
+- **Self-closing messages**: pure info messages disappear after 10 seconds automatically
+- **Single-instance protection**: only one CCM window runs at a time
+
+---
+
+### Installation
+
+#### Prerequisites
+
+| Component | Version / Note |
+|---|---|
+| Python | 3.8 or newer (recommended: 3.11+) |
+| tkinter | included with Windows Python from python.org |
+| psutil | must be installed separately |
+
+#### Windows
+
+1. Install Python from [python.org](https://www.python.org/downloads/windows/) and check
+   **"Add python.exe to PATH"** (tkinter is included).
+2. In Command Prompt:
+
+   ```bat
+   python -m pip install psutil
+   ```
+
+3. Done – start via `ccm.bat` (see below).
+
+> Note: The Microsoft Store build of Python does not always include tkinter.
+> If `import tkinter` fails, use the installer from python.org.
+
+#### Linux
+
+```bash
+# Fedora
+sudo dnf install python3-tkinter
+
+# Debian / Ubuntu
+sudo apt install python3-tk
+
+# psutil – either system-wide ...
+python3 -m pip install --user psutil
+
+# ... or in a virtual environment (used by ccm.sh)
+python3 -m venv .venv
+. .venv/bin/activate
+pip install psutil
+```
+
+---
+
+### Starting the Application
+
+#### Windows
+
+Easiest by double-clicking **`ccm.bat`**. The script first changes to its own directory
+so that `ccm.ini` and `saves/` are always found.
+
+Alternatively, in Command Prompt:
+
+```bat
+cd /d C:\Pfad\zu\ARK_CCM
+python ccm.py
+```
+
+#### Linux
+
+```bash
+cd /media/a/Programs/ARK_CCM
+./ccm.sh
+```
+
+`ccm.sh` activates `.venv` if present and starts the program in the background.
+
+Without script:
+
+```bash
+cd /media/a/Programs/ARK_CCM
+python3 ccm.py
+```
+
+---
+
+### Configuration (`ccm.ini`)
+
+The file is searched for in the **script's directory** (not the current working directory).
+`~`, `$HOME`/`${HOME}`, and `%LOCALAPPDATA%` are resolved in paths.
+
+```ini
+[SETUP]
+; Path per operating system – ccm.py automatically selects the appropriate one.
+ShooterGame_Win=C:\Users\YourName\AppData\Local\ShooterGame
+ShooterGame_Linux=/media/a/SteamLibrary/steamapps/common/ARK Survival Ascended/ShooterGame
+
+; Fallback if the platform-specific key is missing
+ShooterGame=/media/a/SteamLibrary/steamapps/common/ARK Survival Ascended/ShooterGame
+
+[SAVES]
+; Base name of the initial backup (without .zip)
+initial=initial
+; Backup directory, relative to the script directory
+dir=saves
+
+[LAUNCH]
+; steam | proton | wine
+method=steam
+; only for method=wine
+wine_prefix=~/.wine
+```
+
+| Key | Meaning |
+|---|---|
+| `ShooterGame_Win` / `ShooterGame_Linux` | Path to the `ShooterGame` folder per system |
+| `ShooterGame` | Fallback if the system-specific key is empty |
+| `initial` | Name of the automatic initial backup |
+| `dir` | Backup directory (relative to script or absolute) |
+| `method` | `steam` (default), `proton`, or `wine` (Proton/Wine only on Linux) |
+| `wine_prefix` | Wine prefix for `method=wine` |
+
+**Launch Methods**
+
+- `steam` – starts via `steam://rungameid/2399830` (both systems)
+- `proton` – finds the latest Proton version and starts `ArkAscended.exe` with `STEAM_COMPAT_*` variables
+- `wine` – starts `ArkAscended.exe` directly via `wine`/`wine64`
+
+---
+
+### Usage Guide
+
+#### Creating a New Backup
+
+1. In the **NEW BACKUP** field, enter a name (at least **10 characters**).
+   On start, `YYYY-MM-DD #N Backup` is automatically suggested.
+2. Click **Create Backup**.
+
+The name is automatically made unique (`Name (2)`, `Name (3)`, etc.).
+The ZIP file is saved in the `saves/` folder next to the script.
+ARK must be **closed** for this – on Windows, files are locked otherwise.
+
+#### Selecting a Backup
+
+The **EXISTING BACKUPS** dropdown lists all ZIPs in `saves/`.
+When selected, a new name is suggested: the date is set to **today** and
+the counter is reset to `#1` (or incremented if the name already exists).
+
+#### Restoring
+
+1. Select a backup from the dropdown.
+2. Click **Restore**.
+
+Process: Unpack ZIP to a temp directory → delete old ARK folders → move new files.
+If something fails, an error dialog appears instead of a half-finished state.
+ARK must be closed.
+
+#### Duplicating
+
+Creates a copy of the selected backup as `... (Copy)`.
+
+#### Open Folder
+
+Opens `saves/` in the file manager (`explorer` on Windows, `xdg-open` on Linux).
+
+#### Launch ARK
+
+Starts the client via the method configured in `ccm.ini`.
+After closing, CCM asks if the current configuration should be saved
+(filename: `YYYY-MM-DD #N AutoSave`).
+
+#### Fully Terminate ARK
+
+Sometimes only the ARK window closes while background processes continue running – a restart is then blocked. The **Terminate ARK** button cleans this up:
+
+1. CCM identifies **all** ARK processes (`ArkAscended.exe`, `ShooterGame.exe`,
+   including Proton/Wine remnants) and lists them with PID.
+2. After confirmation, it first attempts a graceful termination (Linux: `SIGTERM`, Windows:
+   `TerminateProcess`, 6 second grace period).
+3. Anything still running is then forcefully terminated (Linux: `SIGKILL`, Windows:
+   `TerminateProcess` again), with an additional 4 seconds.
+4. If processes remain, the dialog displays PID and name.
+
+Unsaved game progress will be lost – normally close ARK first if it is still responsive. For this intentional termination, **no**
+AutoSave is offered.
+
+The detection is intentionally strict: Only processes that are themselves
+`ArkAscended`/`ShooterGame` (name, exe path, or `argv[0]`) are counted – not a
+process that merely mentions the ARK path somewhere in its command line. This is
+important because Steam runtime wrappers (`srt-bwrap`, `pv-adverb`, `reaper`) carry
+the complete game command line as their own arguments – without this rule,
+the button would terminate Steam infrastructure. For control, the dialog shows
+PID, name, and exe path for each process, and CCM never terminates itself or the
+process from which it was started.
+
+#### Status Display
+
+```
+●  running | CPU: 391.2% (12.2% total) | RAM: 8.4 GB
+○  ARK is not running.
+```
+
+Updates every 3 seconds.
+
+- **CPU** – sum across all ARK processes. 100% means one fully utilized CPU (as in `top`/`htop`), so on multi-core systems it can be significantly more than 100%.
+- **(...% total)** – share of total performance across all cores (CPU ÷ core count).
+- **RAM** – used physical memory (RSS), displayed in GB from 1024 MB.
+- The first value after starting ARK is immediately valid; no persistent `0.0%` is shown.
+
+All ARK processes are evaluated, not just the first match. After a crash, sometimes hanging remnants remain (smaller PID, 0% CPU) – if only the first match counted, the running game would permanently show `CPU: 0.0%`.
+
+**Detection under Proton/Wine:** The game is often not named `ArkAscended.exe` there (e.g., process name `GameThread`, exe `wine64-preloader`). CCM recognizes it by the first command line argument (`argv[0]` = `…\ArkAscended.exe`). Steam runtime wrappers like `pv-adverb` or `srt-bwrap` pass the game command line as their own arguments – they are intentionally **not** counted as ARK.
+
+#### Messages
+
+Success and info messages ("Backup ... created", "ARK started via Steam", etc.) have only an **OK** button and **close automatically after 10 seconds**. No click is needed; work can continue immediately – the message does not block. The note below the text counts down the remaining time; `Enter`, `Esc`, or clicking **OK** closes immediately.
+
+Confirmation dialogs ("Really terminate all ARK processes?") and error messages remain until confirmed – a decision is required there.
+
+---
+
+### Where is the Data?
+
+```
+ARK_CCM/                 ← Program directory
+├── ccm.py               Main program
+├── ccm.bat              Start (Windows)
+├── ccm.sh               Start (Linux)
+├── ccm.ini              Configuration
+├── screenshot.png       This image
+└── saves/               ZIP backups (created automatically)
+
+<ShooterGame>/Saved/     ← ARK folders to back up
+├── Config/
+├── DinoExports/
+├── LocalProfiles/
+├── SavedArksLocal/
+└── SaveGames/
+```
+
+Default paths for `ShooterGame`:
+
+- Windows: `%LOCALAPPDATA%\ShooterGame`
+- Linux (Steam/Proton): `~/.steam/steam/steamapps/common/ARK Survival Ascended/ShooterGame`
+
+---
+
+### Cross-Platform
+
+- ZIP entries are always written with `/` – a backup created on Windows can be correctly extracted on Linux (and vice versa).
+- Older backups with `\` as separator are automatically normalized during restore.
+- `saves/` is relative to the script, meaning Windows and Linux can use the same backup folder on a shared partition (e.g., `A:\Programs\ARK_CCM\saves` and `/media/a/Programs/ARK_CCM/saves`).
+
+---
+
+### Troubleshooting
+
+| Problem | Cause / Solution |
+|---|---|
+| "ARK CCM is already running" | Second instance blocked (single-instance protection). Close the first window. |
+| `ModuleNotFoundError: psutil` | `python -m pip install psutil` |
+| `ModuleNotFoundError: tkinter` | Install tkinter package (Linux) or use python.org installer |
+| "Name must be at least 10 characters long" | Check name length |
+| Backup fails, ARK is still running | Close ARK – on Windows, open files are locked |
+| ARK cannot be restarted after closing | Window is gone, processes still running → press **Terminate ARK** |
+| "Process(es) could not be terminated" | Missing permissions: Run CCM as administrator on Windows |
+| "ARK installation directory not found" | Check `ShooterGame_Linux` / `ShooterGame_Win` in `ccm.ini` |
+| GUI too small / blurry (Windows, 4K) | DPI awareness is active; otherwise check Windows scaling |
+
+For large backups (several hundred MB), the interface briefly blocks during packing – this is normal; there is currently no progress indicator.
+
+---
+
+### License
+
+MIT – see [LICENSE](LICENSE). The file contains the binding English original text and a German translation.
+
+```
+MIT License · Copyright (c) 2026 zeitie
+```
+
+---
+
+### Note
+
+Unofficial utility tool, not affiliated with Studio Wildcard or Snail Games.
+"ARK: Survival Ascended" is a trademark of the respective rights holders.
+Before restoring, it is recommended to create an additional backup of the current state.
+
+---
+
+## Deutsch
+
 Ein kleines GUI-Werkzeug zum Sichern und Wiederherstellen der **ARK: Survival Ascended Client-Konfiguration** – Spielstände, Charaktere, Maps, Mod-Einstellungen und Config-Dateien.
 
 Läuft unter **Windows und Linux**, Sicherungen sind zwischen beiden Systemen austauschbar.
@@ -318,6 +634,8 @@ Originaltext und eine deutsche Übersetzung.
 ```
 MIT License · Copyright (c) 2026 zeitie
 ```
+
+---
 
 ## Hinweis
 
