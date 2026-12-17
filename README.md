@@ -51,7 +51,7 @@ system Python and no PATH changes – everything stays in the program directory.
 
 1. Double-click **`install_python_embed.bat`**. If `python\python.exe` does not exist,
    the script downloads the official **Windows embeddable package (64-bit)** – currently
-   Python **3.15.3** – into `%TEMP%` and unpacks it into `python/`.
+   Python **3.15.3** – into a checked download directory and unpacks it into `python/`.
 2. It then fetches [`get-pip.py`](https://bootstrap.pypa.io/get-pip.py) (only if missing),
    generates the matching `pythonXYZ._pth`, installs/updates pip and installs the packages
    `tkinter-embed` and `psutil` into `python/`.
@@ -61,6 +61,14 @@ system Python and no PATH changes – everything stays in the program directory.
    `python\Scripts\` in front of `PATH` and always uses the embedded runtime, so no
    system Python is touched.
 
+> **Download directory check:** before downloading, the script verifies that `%TEMP%` is
+> an existing directory with read/write access (it creates a probe file, checks it and
+> deletes it again). If `%TEMP%` is empty, missing, a file, or not writable, it falls back
+> to `%TMP%`, then to the program directory, then to `%USERPROFILE%\AppData\Local\Temp`.
+> This prevents the ZIP from being downloaded to an invalid path such as
+> `\python-3.15.3-embed-amd64.zip` in a drive root. If no candidate is usable the script
+> aborts with a message. The ZIP is deleted again after extraction.
+>
 > Re-running the script on an existing `python/` folder skips the download and only
 > refreshes pip and the modules. The version is set at the top of the script
 > (`set "PYVER=3.15.3"`); the download URL follows the pattern
@@ -281,8 +289,7 @@ ARK_CCM/                 ← Program directory
 ├── ccm.sh               Start (Linux)
 ├── ccm.ini              Configuration
 ├── screenshot.png       This image
-├── install_python_embed.bat  Embedded Python setup incl. download (Windows, optional)
-├── python/              Embedded Python runtime (Windows, optional, not in repo)
+├── install_python_embed.bat  Embedded Python setup incl. download (Windows, optional)├── python/              Embedded Python runtime (Windows, optional, not in repo)
 └── saves/               ZIP backups (created automatically)
 
 <ShooterGame>/Saved/     ← ARK folders to back up
@@ -392,7 +399,8 @@ System-Python und keine PATH-Änderung – alles bleibt im Programmverzeichnis.
 
 1. **`install_python_embed.bat`** per Doppelklick starten. Ist `python\python.exe`
    nicht vorhanden, lädt das Skript das offizielle **Windows embeddable package
-   (64 Bit)** – aktuell Python **3.15.3** – nach `%TEMP%` und entpackt es nach `python/`.
+   (64 Bit)** – aktuell Python **3.15.3** – in ein geprüftes Download-Verzeichnis und
+   entpackt es nach `python/`.
 2. Danach holt es [`get-pip.py`](https://bootstrap.pypa.io/get-pip.py) (nur falls nötig),
    erzeugt die passende `pythonXYZ._pth`, installiert/aktualisiert pip und installiert die
    Pakete `tkinter-embed` und `psutil` nach `python/`.
@@ -402,6 +410,15 @@ System-Python und keine PATH-Änderung – alles bleibt im Programmverzeichnis.
    `python\Scripts\` vor den `PATH` und nutzt damit immer die embedded Laufzeit;
    ein System-Python wird nicht angefasst.
 
+> **Prüfung des Download-Verzeichnisses:** Vor dem Download prüft das Skript, ob `%TEMP%`
+> ein vorhandenes Verzeichnis mit Lese- und Schreibrechten ist (Testdatei anlegen, prüfen,
+> löschen). Ist `%TEMP%` leer, nicht vorhanden, eine Datei oder nicht beschreibbar, wird
+> automatisch auf `%TMP%`, dann auf das Programmverzeichnis und zuletzt auf
+> `%USERPROFILE%\AppData\Local\Temp` ausgewichen. Damit landet die ZIP nie an einem
+> ungültigen Pfad wie `\python-3.15.3-embed-amd64.zip` im Laufwerks-Root. Ist kein
+> Kandidat nutzbar, bricht das Skript mit einer Meldung ab. Nach dem Entpacken wird die
+> ZIP wieder gelöscht.
+>
 > Ein erneuter Lauf bei vorhandenem `python/` überspringt den Download und aktualisiert
 > nur pip und die Module. Die Version steht oben im Skript (`set "PYVER=3.15.3"`); die
 > Download-URL folgt dem Muster
