@@ -38,7 +38,7 @@ Runs on **Windows and Linux**; backups are interchangeable between both systems.
 
 | Component | Version / Note |
 |---|---|
-| Python | 3.8 or newer (recommended: 3.11+) |
+| Python | 3.8 or newer (recommended: 3.11+); the embedded setup installs 3.15.3 |
 | tkinter | included with Windows Python from python.org; on Windows comes via `tkinter-embed` in the embedded setup |
 | psutil | must be installed separately |
 
@@ -49,18 +49,23 @@ system Python and no PATH changes – everything stays in the program directory.
 
 **Variant A – embedded Python (recommended)**
 
-1. Download the **Windows embeddable package (64-bit)** for Python 3.12 from
-   [python.org](https://www.python.org/downloads/windows/).
-2. Unpack it into the program directory into the folder `python/`, so that
-   `ARK_CCM\python\python.exe` exists.
-3. Put [`get-pip.py`](https://bootstrap.pypa.io/get-pip.py) into that folder
-   (`ARK_CCM\python\get-pip.py`).
-4. Double-click **`install_python312_embed.bat`**. The script generates the
-   `python312._pth`, installs/updates pip and installs the packages `tkinter-embed`
-   and `psutil` into `python/`.
-5. Done – start via `ccm.bat` (see below). `ccm.bat` puts `python\` and
+1. Double-click **`install_python312_embed.bat`**. If `python\python.exe` does not exist,
+   the script downloads the official **Windows embeddable package (64-bit)** – currently
+   Python **3.15.3** – into `%TEMP%` and unpacks it into `python/`.
+2. It then fetches [`get-pip.py`](https://bootstrap.pypa.io/get-pip.py) (only if missing),
+   generates the matching `pythonXYZ._pth`, installs/updates pip and installs the packages
+   `tkinter-embed` and `psutil` into `python/`.
+3. At the end it prints the installed runtime version (`python -V`) and verifies that
+   `tkinter` and `psutil` import cleanly.
+4. Done – start via `ccm.bat` (see below). `ccm.bat` puts `python\` and
    `python\Scripts\` in front of `PATH` and always uses the embedded runtime, so no
    system Python is touched.
+
+> Re-running the script on an existing `python/` folder skips the download and only
+> refreshes pip and the modules. The version is set at the top of the script
+> (`set "PYVER=3.15.3"`); the download URL follows the pattern
+> `https://www.python.org/ftp/python/<VER>/python-<VER>-embed-amd64.zip`.
+> Internet access and PowerShell (part of Windows 10/11) are required.
 
 **Variant B – regular Python installation**
 
@@ -276,7 +281,7 @@ ARK_CCM/                 ← Program directory
 ├── ccm.sh               Start (Linux)
 ├── ccm.ini              Configuration
 ├── screenshot.png       This image
-├── install_python312_embed.bat  Embedded Python setup (Windows, optional)
+├── install_python312_embed.bat  Embedded Python setup incl. download (Windows, optional)
 ├── python/              Embedded Python runtime (Windows, optional, not in repo)
 └── saves/               ZIP backups (created automatically)
 
@@ -374,7 +379,7 @@ Läuft unter **Windows und Linux**, Sicherungen sind zwischen beiden Systemen au
 
 | Komponente | Version / Hinweis |
 |---|---|
-| Python | 3.8 oder neuer (empfohlen: 3.11+) |
+| Python | 3.8 oder neuer (empfohlen: 3.11+); das embedded-Setup installiert 3.15.3 |
 | tkinter | bei Windows-Python von python.org enthalten; unter Windows liefert es im embedded-Setup `tkinter-embed` |
 | psutil | muss zusätzlich installiert werden |
 
@@ -385,18 +390,23 @@ System-Python und keine PATH-Änderung – alles bleibt im Programmverzeichnis.
 
 **Variante A – embedded Python (empfohlen)**
 
-1. Das **Windows embeddable package (64-bit)** für Python 3.12 von
-   [python.org](https://www.python.org/downloads/windows/) herunterladen.
-2. Ins Programmverzeichnis in den Ordner `python/` entpacken, so dass
-   `ARK_CCM\python\python.exe` existiert.
-3. [`get-pip.py`](https://bootstrap.pypa.io/get-pip.py) in diesen Ordner legen
-   (`ARK_CCM\python\get-pip.py`).
-4. **`install_python312_embed.bat`** per Doppelklick starten. Das Skript erzeugt die
-   `python312._pth`, installiert/aktualisiert pip und installiert die Pakete
-   `tkinter-embed` und `psutil` nach `python/`.
-5. Fertig – Start über `ccm.bat` (siehe unten). `ccm.bat` stellt `python\` und
+1. **`install_python312_embed.bat`** per Doppelklick starten. Ist `python\python.exe`
+   nicht vorhanden, lädt das Skript das offizielle **Windows embeddable package
+   (64 Bit)** – aktuell Python **3.15.3** – nach `%TEMP%` und entpackt es nach `python/`.
+2. Danach holt es [`get-pip.py`](https://bootstrap.pypa.io/get-pip.py) (nur falls nötig),
+   erzeugt die passende `pythonXYZ._pth`, installiert/aktualisiert pip und installiert die
+   Pakete `tkinter-embed` und `psutil` nach `python/`.
+3. Zum Schluss zeigt es die installierte Laufzeit (`python -V`) und prüft, ob `tkinter`
+   und `psutil` sauber importierbar sind.
+4. Fertig – Start über `ccm.bat` (siehe unten). `ccm.bat` stellt `python\` und
    `python\Scripts\` vor den `PATH` und nutzt damit immer die embedded Laufzeit;
    ein System-Python wird nicht angefasst.
+
+> Ein erneuter Lauf bei vorhandenem `python/` überspringt den Download und aktualisiert
+> nur pip und die Module. Die Version steht oben im Skript (`set "PYVER=3.15.3"`); die
+> Download-URL folgt dem Muster
+> `https://www.python.org/ftp/python/<VER>/python-<VER>-embed-amd64.zip`.
+> Benötigt Internetzugang und PowerShell (in Windows 10/11 enthalten).
 
 **Variante B – reguläre Python-Installation**
 
@@ -628,7 +638,7 @@ ARK_CCM/                 ← Programmverzeichnis
 ├── ccm.sh               Start (Linux)
 ├── ccm.ini              Konfiguration
 ├── screenshot.png       Dieses Bild
-├── install_python312_embed.bat  Embedded-Python-Setup (Windows, optional)
+├── install_python312_embed.bat  Embedded-Python-Setup inkl. Download (Windows, optional)
 ├── python/              Embedded Python-Laufzeit (Windows, optional, nicht im Repo)
 └── saves/               ZIP-Sicherungen (wird automatisch angelegt)
 
