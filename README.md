@@ -49,7 +49,7 @@ system Python and no PATH changes – everything stays in the program directory.
 
 **Variant A – embedded Python (recommended)**
 
-1. Double-click **`install_python312_embed.bat`**. If `python\python.exe` does not exist,
+1. Double-click **`install_python_embed.bat`**. If `python\python.exe` does not exist,
    the script downloads the official **Windows embeddable package (64-bit)** – currently
    Python **3.15.3** – into `%TEMP%` and unpacks it into `python/`.
 2. It then fetches [`get-pip.py`](https://bootstrap.pypa.io/get-pip.py) (only if missing),
@@ -281,7 +281,7 @@ ARK_CCM/                 ← Program directory
 ├── ccm.sh               Start (Linux)
 ├── ccm.ini              Configuration
 ├── screenshot.png       This image
-├── install_python312_embed.bat  Embedded Python setup incl. download (Windows, optional)
+├── install_python_embed.bat  Embedded Python setup incl. download (Windows, optional)
 ├── python/              Embedded Python runtime (Windows, optional, not in repo)
 └── saves/               ZIP backups (created automatically)
 
@@ -313,8 +313,8 @@ Default paths for `ShooterGame`:
 | Problem | Cause / Solution |
 |---|---|
 | "ARK CCM is already running" | Second instance blocked (single-instance protection). Close the first window. |
-| `ModuleNotFoundError: psutil` | `python -m pip install psutil` – or rerun `install_python312_embed.bat` (Windows, embedded) |
-| `ModuleNotFoundError: tkinter` | Install tkinter package (Linux), use the python.org installer, or run `install_python312_embed.bat` (Windows, embedded) |
+| `ModuleNotFoundError: psutil` | `python -m pip install psutil` – or rerun `install_python_embed.bat` (Windows, embedded) |
+| `ModuleNotFoundError: tkinter` | Install tkinter package (Linux), use the python.org installer, or run `install_python_embed.bat` (Windows, embedded) |
 | `ccm.bat` starts the wrong Python (Windows) | The embedded variant needs `python\python.exe`; otherwise remove `python\` to use the Python from `PATH` |
 | "Name must be at least 10 characters long" | Check name length |
 | Backup fails, ARK is still running | Close ARK – on Windows, open files are locked |
@@ -390,7 +390,7 @@ System-Python und keine PATH-Änderung – alles bleibt im Programmverzeichnis.
 
 **Variante A – embedded Python (empfohlen)**
 
-1. **`install_python312_embed.bat`** per Doppelklick starten. Ist `python\python.exe`
+1. **`install_python_embed.bat`** per Doppelklick starten. Ist `python\python.exe`
    nicht vorhanden, lädt das Skript das offizielle **Windows embeddable package
    (64 Bit)** – aktuell Python **3.15.3** – nach `%TEMP%` und entpackt es nach `python/`.
 2. Danach holt es [`get-pip.py`](https://bootstrap.pypa.io/get-pip.py) (nur falls nötig),
@@ -638,7 +638,7 @@ ARK_CCM/                 ← Programmverzeichnis
 ├── ccm.sh               Start (Linux)
 ├── ccm.ini              Konfiguration
 ├── screenshot.png       Dieses Bild
-├── install_python312_embed.bat  Embedded-Python-Setup inkl. Download (Windows, optional)
+├── install_python_embed.bat  Embedded-Python-Setup inkl. Download (Windows, optional)
 ├── python/              Embedded Python-Laufzeit (Windows, optional, nicht im Repo)
 └── saves/               ZIP-Sicherungen (wird automatisch angelegt)
 
@@ -673,8 +673,8 @@ Standardpfade für `ShooterGame`:
 | Problem | Ursache / Lösung |
 |---|---|
 | „ARK CCM läuft bereits“ | Zweite Instanz blockiert (Single-Instance-Schutz). Erstes Fenster schließen. |
-| `ModuleNotFoundError: psutil` | `python -m pip install psutil` – oder `install_python312_embed.bat` erneut ausführen (Windows, embedded) |
-| `ModuleNotFoundError: tkinter` | tkinter-Paket nachinstallieren (Linux), python.org-Installer nutzen oder `install_python312_embed.bat` (Windows, embedded) |
+| `ModuleNotFoundError: psutil` | `python -m pip install psutil` – oder `install_python_embed.bat` erneut ausführen (Windows, embedded) |
+| `ModuleNotFoundError: tkinter` | tkinter-Paket nachinstallieren (Linux), python.org-Installer nutzen oder `install_python_embed.bat` (Windows, embedded) |
 | `ccm.bat` startet das falsche Python (Windows) | Für die embedded-Variante muss `python\python.exe` existieren; sonst `python\` entfernen, damit das Python aus dem `PATH` genutzt wird |
 | „Name muss mindestens 10 Zeichen lang sein“ | Namenslänge prüfen |
 | Sicherung schlägt fehl, ARK läuft noch | ARK beenden – unter Windows sind offene Dateien gesperrt |
