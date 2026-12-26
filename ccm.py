@@ -2,7 +2,7 @@
 ARK ASA - Client Configuration Manager (CCM)
 ==============================================
 
-Autor: [Dein Name]
+Autor: zeitie (Idee, Konzept, Grafiken), KI + PI-Agent + vscode [Qwen3.8 27B, DeepSeek4.1 Flash 1017] (GUI, Python-Skript, GitHub-Integration)
 Datum: 2025-04-05
 Beschreibung:
     Ein Python-basiertes GUI-Werkzeug zur Verwaltung von ARK Survival Ascended (ARK ASA) 
@@ -15,7 +15,7 @@ Funktionen:
     - Automatisches Speichern bei Client-Beendigung (nur nach Benutzerbestätigung)
     - GUI mit Echtzeit-Monitoring (CPU, RAM) des ARK-Clients
     - Verwaltung mehrerer benannter Sicherungen (CCM-SAVES)
-    - Starten und Überwachen des ARK-Clients (ArkAscended.exe)
+    - Starten/Stoppen und Überwachen des ARK-Clients (ArkAscended.exe)
 
 Verzeichnisstruktur:
     CCM-Hauptverzeichnis/
@@ -53,7 +53,7 @@ Hinweis:
 - nutzt `tkinter` für die GUI,
 - sichert relevante ARK-Verzeichnisse als ZIP-Datei,
 - stellt Sicherungen wieder her,
-- startet den ARK-Client,
+- startet oder stoppt den ARK-Client,
 - zeigt CPU- und RAM-Nutzung des Clients an.
 - prüft beim Start, ob Sicherungen vorhanden sind – andernfalls wird eine „Initial“-Sicherung erstellt,
 - zeigt alle vorhandenen Sicherungen in einem Dropdown-Menü zur Auswahl,
@@ -77,9 +77,13 @@ Hinweis:
  ├──────────────────────┼─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
  │ AutoSave             │ Thread-sicher: Dialog wird über root.after(0, ...) im Haupt-Thread gezeigt (verhindert Tk-Crash aus dem Monitoring-Thread)      │
  ├──────────────────────┼─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
- │ Header-Animation     │ Dinos laufen zufällig von links oder rechts ein (Bronto < T-Rex < Ptera, Ptera fliegt oben); je zwei Phasen                     │
+ │ Header-Animation     │ Fünf Ebenen: Berge (2x, 3 px/s), hintere Vegetation (5,5 px/s), mittlere Vegetation (9 px/s), Dinos,                            │
+ │                      │ Vordergrundflora (2x, 15 px/s, vor den Dinos); Dinos laufen zufällig von links oder rechts ein (Bronto <                        │
+ │                      │ T-Rex < Ptera, Ptera fliegt auf Baumwipfelhöhe); je zwei Phasen (Bronto 48 x 48, sonst 48 x 36);                                │
+ │                      │ Grundlinie = Unterkante der Unterzeile (16 px Abstand zum Untertitel)                                                           │
  ├──────────────────────┼─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
- │                      │ 48 x 36 px, Grundlinie auf der Unterkante der Unterzeile (16 px Abstand zum Untertitel)                                         │
+ │ Sprite-Daten         │ In ccm.py gepackt (1 Byte je Pixel, zlib + Base85) statt ASCII; PNG-Export/-Import mit tools/sprites.py,                        │
+ │                      │ bearbeiten im Zeichenprogramm und zurückpacken                                                                                  │
  ├──────────────────────┼─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
  │ GUI                  │ Modernes Dark Theme mit Karten-Layout (Neue Sicherung / Vorhandene Sicherungen / ARK Client), Header, selbst erzeugte PNG-Icons │
  │                      │ (ohne externe Dateien)                                                                                                          │
@@ -88,11 +92,10 @@ Hinweis:
  ├──────────────────────┼─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
  │ Ressourcen-Anzeige   │ Farbiger Lauf-Indikator (●/○), Liste sortiert, Fehlerbehandlung                                                                 │
  ├──────────────────────┼─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
- │ Kleineres            │ name.strip() beim Sichern, ARK_FILES-Konstante, create_initial_backup prüft Verzeichnis-Existenz                                │
+ │ Kleineres            │ name.strip() beim Sichern, ARK_FILES-Konstante, create_initial_backup prüft Verzeichnis-Existenz.                               │
+ |                      | ccm.ini um [LAUNCH] method = steam ergänzt.                                                                                     |
  └──────────────────────┴─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 
- 3. ccm.ini um [LAUNCH] method = steam ergänzt (früher in ccm_linux.ini; die
-drei ccm_linux.*-Dateien liegen inzwischen unter _old/linux_legacy/).
 """
 
 
@@ -102,6 +105,7 @@ import sys
 import re
 import math
 import struct
+import base64
 import zlib
 import shutil
 import zipfile
@@ -1216,253 +1220,174 @@ def show_info(title, message, timeout_ms=_INFO_TIMEOUT_MS):
 # Animierter Dinosaurier (läuft langsam im Header hin und her)
 # ---------------------------------------------------------
 # ---------------------------------------------------------
-# Dino-Sprites fuer die Kopfzeilen-Animation, je zwei Phasen
-# (48 x 36, 1 Zeichen = 1 Pixel), Vorlagen: tmp/sprites_png/
-#   G = Koerper (#00d26a)   D = Schattierung (#008463)
-#   K = Kontur/Auge        . = leer
+# Sprite-Daten (gepackt): 1 Byte je Pixel, 0 = leer, 1 = G,
+# 2 = D, 3 = K; zlib-gepackt + Base85.  Gemeinsame Vorlagen:
+#   python3 tools/sprites.py export          # PNGs zum Bearbeiten
+#   python3 tools/sprites.py import <png> --apply
+# Bildpunkte/Formen werden also nicht mehr als ASCII im Quelltext
+# gehalten, sondern hier gepackt und erst zur Laufzeit entpackt.
 # ---------------------------------------------------------
-BRONTO_SPRITE_1 = (   # Brontosaurus, Phase 1 (schaut nach links)
-    ".......KKKKKK...................................",
-    "......KGGGGGGK..................................",
-    ".KKKKKGGGGGGGGK.................................",
-    "KGGGGGGGGGGGGGGK................................",
-    "KGGGGGGKKGGGGGGK................................",
-    "KGGGGGGGGGGGGGGK................................",
-    "KDDDDDGGGGGGGGGK................................",
-    ".KGGGGGGGGGGGGGK................................",
-    "..KKKKGGGGGGGGK.................................",
-    "......KKGGGGGGK.................................",
-    "........KGGGGGK.................................",
-    "........KGGGGGK.................................",
-    "........KGGGGGK.................................",
-    ".........KGGGGK........KKKKKKKKK................",
-    ".........KGGGGK......KKGGGGGGGGGKK..............",
-    ".........KGGGGGK....KGGGGGGGGGGGGGKK............",
-    ".........KGGGGGK...KGGGGGGGGGGGGGGGGK...........",
-    ".........KGGGGGGK.KGGGGGGGGGGGGGGGGGGK..........",
-    "..........KGGGGGGKGGGGGGGGGGGGGGGGGGGGK.........",
-    "..........KGGGGGGGGGGGGGGGGGGGGGGGGGGGGK........",
-    "..........KGGGGGGGGGGGGGGGGGGGGGGGGGGGGK........",
-    "...........KGGGGGGGGGGGGGGGGGGGGGGGGGGGGKK......",
-    "...........KGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGKK....",
-    "............KGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGK...",
-    "............KGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGK..",
-    ".............KGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGK.",
-    ".............KGGGGGGGGGGGGGGGGGGGGGGGGGGKKKGGGK.",
-    "..............KGGGGGGGGGGGGGGGGGGGGGGGGK...KGGK.",
-    "...............KGGKGGGGGGGGGGGGGGGGGGGK....KGGK.",
-    "................KKKGGGGGKGGGGKGGGGGGGK.....KGGK.",
-    "..................KGGGGKKKKGGKGGGGGKKK....KGGGK.",
-    "..................KGGGGKDDDKKKGGGGKDDK....KGGK..",
-    "..................KGGGGKDDK..KGGGGKDDK...KGGK...",
-    ".................KGGGGKKDDK...KGGGGKDDK.KGGK....",
-    ".................KGGGGKGGGK...KGGGGKGGK..KK.....",
-    ".................KDDDDKKKK....KDDDDKKK..........",
-)
+_SPRITE_CHARS = ".GDK"
+_PACKED = {
+    "BRONTO_SPRITE_1": (48, 48,
+            "c-rli-4=u(2!v(l{olE=5O)`Gu+v>!bW*<o{6R}uGF0PnsRq`w2rFnPDbP%i<9Yv|!(?>=;1"
+            "(!>e+9t<8`cY6{^jrR%L1rTC13?4Lxt5Ceo7R~MKLextRUcBLBxB4EI$z-$9sy2;4i5ee_If"
+            "3Sv@6m0Gxx~lrhS~<BOh7v`<R|!M2@`2sCx=AM^X8c7@u15x6fM)blZJ&?P`vHn1hEjUyI<2"
+            "U%|hZP@Sz%fAHP"),
+    "BRONTO_SPRITE_2": (48, 48,
+            "c-rNb(GGwh2t}p)|NmTRY8nXGYHRW4ItL{&3*ntW3_DISV9iWq6$)w;@=D<2?fI8IXtn^@UX"
+            "TNCCcy(6b{0O%<6q^z#7_&zp?7riy&%!(&M|3*$V)|eg#phBBc2nyyduEIbA}>Z7NzmGh0&J"
+            "9o-$8>^pGnV(mFUk<X$fAea6{s9`InVC)8te%my+2ew$UK8A$0X(+oC2YSO}Y1wi^ch<W=#i"
+            "WP4C1nm"),
+    "TREX_SPRITE_1": (48, 36,
+            "c-pm;Q4+%-2t>ub|D799p&AsLNy$%=c`FF3rAWY{Bm!g+2xLv7tYAiCf$?8ykm2i(e6FB>^H"
+            ")EKpA;|uEBMI>ApZrgYek+fI`0(ZOTdZU4ZCH5B7PP$epopaVE&E-&`(X^Cc>DK;#K16QG2P"
+            "kHrXN>eofXebe_U?3C4XzgzH{-lAtiKcXsAj!^3g#tVa<J7Pmex{Px-#qrp6{{psXMtP?$*<"
+            "~BUrOmzJ|6JU1mdpxurAai$hZ<kbmnCbYi>J9$@l{*EX"),
+    "TREX_SPRITE_2": (48, 36,
+            "c-pO$SrP*w2t>iY|D7YKaU+0L!5?SpA<d#hYM4d|15XPa^i1Zg!;Z!dlV8Fh!<R=sC+L;0^<"
+            "i203Khu8^Oi1GkOnw2Fy{il60lt$am@nRvO@lFfd1%X96Mn9jvWTy&M%tb9SGZjqNk|UWZI_"
+            "KWg2+M_qe?C7(7SyQVi624tZ*iLJgS1gMzy4d%-1>wJP_{y9Bs5l;P2PX1|lCj5;R%lZs^wD"
+            "k_ah-Q%V4DTmg`|MQr75bOC~77W_Q$G|~VnfM1Ggawf"),
+    "PTERA_SPRITE_1": (48, 36,
+            "c-rlfOA>@I2n7?~{qL;9XCNjD>Q**ZS>5m|(At9nSDo%$MMY^-U`;M~l2V6%65%W^DAXjt<G"
+            "Mc@&?dj83|pgMU?uFzKdg_QltGwBw_~ozivaD`53d#l2;4!E8<_bZKsv|JtA%Q6`}juAw&%1"
+            "4&xC=N{bvIV&rWH;^J@jCt<rYbsL{&r6XGcs@?1a1YC^lg-=MRn{_3mOwE;|t1Dg"),
+    "PTERA_SPRITE_2": (48, 36,
+            "c-rlg!4iZp2ty0`|9{@4p@P(D^{|JXF{e&>i3-@-e+XDtyV8X!7PL^w6o#7BX*CU#^J-Mea("
+            "vJ(D-FZflCnJLM6;9)HE8DD;N)yDT^K-E_$9nYX=pNl$rfsz>NOG6&bomIZw^L>Ri>dJXr7P"
+            "_Gv5alG#eh1yIhR}->*{Y)OzDQ`WW_}ZoVnFN0YZltX8?cPmA{5^gPCY8Nd6_U%fi(0}2TPu"
+            "m"),
+    "BERG1_SPRITE": (48, 33,
+            "c-rlg!4`!e2t;${|Nr?V5`qUkv1#?#RB{JKwCnoES3$Cbx7Jw0D}o|F@YjMH2jBA@E%RpqC4"
+            "&2tfFq|8nZ5F<fG`L2+uiU4tbfnnwbAyxx7(j{nz=xht>Uz{+cCB1Y@_&z_xSUPgP(w_H{^o"
+            "J2j5|2>!0EAwOtfw3D+NMKPQm6VDOgB1oNg?I^t;ISoGj!389wZSj2Wl&!XeUjmq}qrjfmdr"
+            "q%cXO@9OO"),
+    "BERG2_SPRITE": (48, 33,
+            "c-rlf!47~R3`1S}|NpE5rekgz6AvEj3C-&$g=P8m>l32t0S<@=Zzpmr0m`L8kv39=ftP$k6m"
+            "MJ)qhDZ^wi7lMgU&ZN@WyXz?q-%{m@s|iyvStWrNPqft-uc`_>HBQ!*7uAE<-TrQR1`E@pEK"
+            "%lJgdpCZp{yr;C-mOt>M8H+59WwATI<6WpDZ;qu6H;Lv8#L-ff@S^@Dd1DO"),
+    "BERG3_SPRITE": (48, 33,
+            "c-rlf!47~R3`1S}|NpE5rekgz6AvEj3C-&$g=P8m>l32t0S<@=Zzpmr0m`L8kv39=ftP$k6m"
+            "MJ)qhDZ^wi7lMgU&ZN@WyXz?q-%{m@s|iyvStWrNPqft-uc`_>HBQ!*7uAE<-TrQR1`E@pEK"
+            "%lJgdpCZp{yr;C-mOt>M8H+59WwATI<6WpDZ;qu6H;Lv8#L-ff@S^@Dd1DO"),
+    "BERG4_SPRITE": (79, 33,
+            "c-rlixnjdG3_}Cr|Nl8QZ|Yb&bqI%6(eVs|wEX$};y(s8mWjWkgz^L{;^+0zyrMKHhJ^j{+5"
+            "Ut$P%Asmk3XyExOW^Y5)XV~xrH{f(CR!?N#VKTQZju14fn2ysUx6y$gVC1ZpX8cyLHd%OL+f"
+            "`-8M*)KeOd}!f6IK9L(_Hsl@y{b4u3Mm1a3wwl3Oh7+Q4-Va5?R#YHkzTBJI|vF16Q(_^}fY"
+            "A6}mIu%-YAE&omq<QzNn6d~1Cv1kzA}=^rG6UyTJm9dk_JRZ2$;xk0f{yKTJI(=U`9(d)3%B"
+            "9MP2jr_n8Zb{W@>vw7){zbd%=0GC=VrWsNna!pN6zm(%xz=?`v8IawI6IrcOvcbv2KMLRr?m"
+            "i*t}(WO6hDGMB=&a<D4P<|Sp;f)i&N8_u%?XRFB(7Z)G%rb^w0%kP8YM&4$fY+1KPBG7D5j{"
+            "*DFbvUkHP#u?Fs2vB5-eO(dzy&2GkXSxZUI=i;_9+`t64WN5=H<-0V@g6Gk&%}gMhq3`+b^f"
+            "2U%xRj%la<lC9!UA7ZJWB3J+H"),
+    "TANNE_GROSS": (15, 28,
+            "c-nQ5Ne;j;2m`_X|DW52EH-U@K_gEPQX-xZj1y)m6OOk`b=B?&$FZ5}p1LC(=Vq$A>W(mMn_"
+            "b>iyr1^^LlzpBA^+;Pj7rYQ%9`Pyasf*50n`"),
+    "TANNE_KLEIN": (11, 18,
+            "c-n=|!3qE{2m(;c|NrMzPIek~hzAJ?08B!|2%Gs>0s8L5#*w`7s{LWsM6U{S>bQ{J9#`Z5{Q"),
+    "BAUM_GROSS": (19, 26,
+            "c-p<tK@Pwm2t-l%-2cuZSQ25;RXd3bUt)w2*)cQxNX1Me6dp+Ia_o|{NloI9{|S8?ET%{2lI"
+            "X002cZgc#P8g_wxaWOgU@II8ZQCx"),
+    "STRAUCH_GROSS": (19, 12,
+            "c-o!LI}!jO3_?MK``=j;@iVdW&CqNG5UFJpoGjZ8EW5#0Xjql7Z{kC+(VH(A$)nH#Z*c(<"),
+    "STRAUCH_KLEIN": (13, 9,
+            "c-mEp$q@h`5W-l}f6t=hvF4QwNP-GRVd<{pv!17_M=yUj+GODi10co#m;"),
+    "GRAS": (13, 9,
+            "c-m#jK@I>Q3<5#Q{{PPgV+_VQb*UsV1{5%1_Iz~xpN@N{o^V?sH2|C"),
+    "TANNE_GROSS_2X": (30, 56,
+            "c-pm<K@Na02n0*{|DRQwTA&MRh<h`mlZ+Z|O^vB@3zt$RN^pU4mxWlCh(q;&5&n%{Jpysl86"
+            "#K1rYXkilrD&HfzF<wY4i|o(&Am6QVTsU(bY4W825lCFShCe-J!-0)b_Y0+vA#$c&UG*7*4E"
+            "TIGr>vW^^a{l{upk9JoYL&;6KC&)pP@<%9z5W^#Yk*o@q9`|wZkUyK9vQ3am"),
+    "TANNE_KLEIN_2X": (22, 36,
+            "c-p0sITFAi48*Ya|9=j#IebwtY!#Flp@P=NK#Z1FQV<pRK)EkdSs}=Zk}8b&K$!&w3hi|jQ{"
+            "WXBbVG|rL8#CI@)cIF70=WZ*b4Yw6oRQJX@rUo)F+GxAoli(ERY`;l-K@y=CDTQ+dh<i_yE)"
+            "p0|@"),
+    "BAUM_GROSS_2X": (38, 52,
+            "c-rmNK^A}@2n0|V?tka%Woe2sl}l&+9~)&5DPnD;j+r(=<veq`5@|05>!X5=(9OmusQ~SaLA"
+            ";6)tq3$%F=(cOE%j1?QOr*@VHFq^4olkz{lD2)ON@u*E`d_L1OoLLs=fq)4%RrpYv`u~oElF"
+            "q$2av=kYP*_h^0O#?~ynD9|pY"),
+    "STRAUCH_GROSS_2X": (38, 24,
+            "c-qy{K@Pwm2n0af{r{f}Bt}JAxOPuKCL9!z6^<jIBnc>I7rGglpulnx)SGd}8m)ETXtGK<E0"
+            "ME?QZ|0A&{4gYkj^qlgZWQZY+gmea9<*U18Qp{Sh1a}o;|i`Ya?3W=mGC*1Fr"),
+    "STRAUCH_KLEIN_2X": (26, 18,
+            "c-pPdQ4YW$2m{d4-v7=<K%G;5mi3GDC4>NYB%7hI^5}QkVUgZ2<md<8!08U1DlyuxQWEt=s&"
+            "zy`{Xfbpn2A~OYj2c^8ECZT0ul"),
+    "GRAS_2X": (26, 18,
+            "c-nQ(K@I>R2m?TD|Nm!`-4Y6ho|Fj+5ek)<;rRk^k(Ux4Dwxz{0{(LE;c;;)L4Pn;F%hw<y@"
+            "&Ra4(geLY@+>+HXePInx13Hx`4Z2%>{*50r&"),
+}
 
-BRONTO_SPRITE_2 = (   # Brontosaurus, Phase 2 (schaut nach links)
-    "........KKKKKK..................................",
-    ".......KGGGGGGK.................................",
-    "..KKKKKGGGGGGGGK................................",
-    ".KGGGGGGGGGGGGGGK...............................",
-    ".KGGGGGGKKGGGGGGK...............................",
-    ".KGGGGGGGGGGGGGGK...............................",
-    ".KDDDDDGGGGGGGGGK...............................",
-    "..KGGGGGGGGGGGGGK...............................",
-    "...KKKKGGGGGGGGK................................",
-    ".......KKGGGGGGK................................",
-    ".........KGGGGGK................................",
-    ".........KGGGGGK................................",
-    ".........KGGGGGK................................",
-    ".........KGGGGGK.......KKKKKKKKK................",
-    ".........KGGGGGK.....KKGGGGGGGGGKK..............",
-    ".........KGGGGGK....KGGGGGGGGGGGGGKK............",
-    ".........KGGGGGK...KGGGGGGGGGGGGGGGGK...........",
-    ".........KGGGGGGKKKGGGGGGGGGGGGGGGGGGK..........",
-    "..........KGGGGGGGGGGGGGGGGGGGGGGGGGGGK.........",
-    "..........KGGGGGGGGGGGGGGGGGGGGGGGGGGGGK........",
-    "..........KGGGGGGGGGGGGGGGGGGGGGGGGGGGGK........",
-    "...........KGGGGGGGGGGGGGGGGGGGGGGGGGGGGKK......",
-    "...........KGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGKK....",
-    "............KGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGK...",
-    "............KGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGK..",
-    ".............KGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGK.",
-    ".............KGGGGGGGGGGGGGGGGGGGGGGGGGGKKKGGGK.",
-    "..............KGGGGGGGGGGGGGGGGGGGGGGGGK...KGGK.",
-    "...............KGGKGGGGGGGGGGGGGGGGGGGK....KGGK.",
-    "................KKKGGGGGKGGGGGGGKGGGGK....KGGGK.",
-    ".................KKGGGGGKGGGGGGGKGGGGK....KGGK..",
-    "................KDDKGGGGKKKKKKKKKGGGGK...KGGGK..",
-    "...............KDDDKGGGGK...KDDDKGGGGK...KGGK...",
-    "...............KDDDDKGGGGK..KDDDDKGGGGK...KGK...",
-    "...............KGGGGKGGGGK..KGGGGKGGGGK....KK...",
-    "................KKKKKDDDDK...KKKKKDDDDK.........",
-)
 
-TREX_SPRITE_1 = (   # T-Rex, Phase 1 (schaut nach links)
-    ".......KKKKKKKKKKK..............................",
-    "......KGGGGGGGGGGGK.............................",
-    ".KKKKKGGGGGGGGGGGGGK............................",
-    "KGGGGGGGGGGGGGGGGGGGK...........................",
-    "KGGGGGGGGGKKKGGGGGGGGK..........................",
-    "KGGGGGGGGGDKKGGGGGGGGK..........................",
-    "KGGGGGGGGGGGGGGGGGGGGK..........................",
-    "KGGGGGGGGGGGGGGGGGGGGK..........................",
-    "KGGGGGGGGGGGGGGGGGGGGK..........................",
-    ".KKGKGKGGGGGGGGGGGGGGK.......................K..",
-    "..DKDKDKGGGGGGGGGGGGGGK.....................KGK.",
-    "..KDKDKDGGGGGGGGGGGGGGGKKK..................KGK.",
-    "..KKGKGKGGGGGGGGGGGGGGGGGGKKK...............KGGK",
-    ".KGGGGGGGGGGGGGGGGGGGGGGGGGGGK.............KGGGK",
-    ".KGGGGGGGGGGGGGGGGGGGGGGGGGGGGK............KGGGK",
-    "..KKKKKKKGGGGGGGGGGGGGGGGGGGGGGK..........KGGGGK",
-    ".........KGGGGGGGGGGGGGGGGGGGGGGK........KGGGGGK",
-    "...KKKKKKKGGKKKKKKGGGGGGGGGGGGGGGK.....KKGGGGGK.",
-    "..KDDDDDDKGKDDDDDDDGGGGGGGGGGGGGGKKKKKKGGGGGGGK.",
-    "..KDDDDDDKGKDDDDDDDGGGGGGGGGGGGGGKGGGGGGGGGGGGK.",
-    "..KDDDDDKKGKDDDDGGGGGGGGGGGGGGGGGGGGGGGGGGGGGK..",
-    "..KDDDDK.KGKDDDGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGK..",
-    "...KKKK..KGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGK...",
-    "..........KGGGGGGGGGGGGKGGGGGGGGGGGGGGGGGGGK....",
-    "...........KGGGGGGGGGGKGGGGGGGGGKGGGGGGGGGK.....",
-    "............KGGGGGGGGGKGGGGGGGGGGKGGGGGGGK......",
-    ".............KKGGGGGGGKGGGGGGGGGGKGGGGKKK.......",
-    "...............KKKGGGGGKGGGGGGGGGKKKKK..........",
-    "...............KDDKKKKKKKGGGGGGGK...............",
-    "...............KDDDDDK...KGGGGGGK...............",
-    "................KDDDDDK...KGGGGGGK..............",
-    ".................KDDDDK....KGGGGGK..............",
-    ".................KDDDDK....KGGGGGK..............",
-    "...............KKDDDDDK..KKGGGGGGK..............",
-    ".............KKDDDDDDK.KKGGGGGGGK...............",
-    "............KGGGDDDDK.KDDDGGGGGK................",
-)
 
-TREX_SPRITE_2 = (   # T-Rex, Phase 2 (schaut nach links)
-    ".......KKKKKKKKKKK..............................",
-    "......KGGGGGGGGGGGK.............................",
-    ".KKKKKGGGGGGGGGGGGGK............................",
-    "KGGGGGGGGGGGGGGGGGGGK...........................",
-    "KGGGGGGGGGKKKGGGGGGGGK..........................",
-    "KGGGGGGGGGDKKGGGGGGGGK..........................",
-    "KGGGGGGGGGGGGGGGGGGGGK..........................",
-    "KGGGGGGGGGGGGGGGGGGGGK..........................",
-    ".KKGKGKGGGGGGGGGGGGGGK..........................",
-    "..DKDKDKGGGGGGGGGGGGGK..........................",
-    "........KGGGGGGGGGGGGGK.........................",
-    "..KDKDKDGGGGGGGGGGGGGGGKKK...................K..",
-    "..KKGKGKGGGGGGGGGGGGGGGGGGKKK...............KGK.",
-    ".KGGGGGGGGGGGGGGGGGGGGGGGGGGGK..............KGK.",
-    ".KGGGGGGGGGGGGGGGGGGGGGGGGGGGGK.............KGGK",
-    "..KKKKKKKGGGGGGGGGGGGGGGGGGGGGGK...........KGGGK",
-    ".........KGGGGGGGGGGGGGGGGGGGGGGK..........KGGGK",
-    "...KKKKKKDGGKKKKKKGGGGGGGGGGGGGGGK........KGGGGK",
-    "..KDDDDDDKGKDDDDDDDGGGGGGGGGGGGGGKKK.....KGGGGK.",
-    "..KDDDDDDKGKDDDDDDDGGGGGGGGGGGGGGKGGKKKKKGGGGGK.",
-    "..KDDDDDKKGKDDDDDGGGGGGGGGGGGGGGGGGGGGGGGGGGGGK.",
-    "..KDDDDK.KGKDDDDGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGK.",
-    "...KKKK..KGGDDDGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGK..",
-    "..........KGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGK..",
-    "...........KGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGK...",
-    "............KDGGGGGGGGGKGGGGGGGGGKGGGGGGGGGK....",
-    ".............KGGGGGGGGGGKGGGGGGGGKGGGGGGGGK.....",
-    ".............KGGGGGGGGGGKGGGGGGGKGGGGKKKKK......",
-    "..............KGGGGGGGGGKGGGGGKKDKKKK...........",
-    "...............KGGGGGGGGKKKDKKDDK...............",
-    "................KGGGGGGK...KDDDDDK..............",
-    ".................KGGGGGK....KDDDDK..............",
-    ".................KGGGGGK....KDDDDK..............",
-    "...............KKGGGGGGK..KKDDDDDK..............",
-    ".............KKGGGGGGGK.KKDDDDDDK...............",
-    "............KDDDGGGGGK.KGGGDDDDK................",
-)
+def _sprite(name):
+    """Gepacktes Sprite entpacken -> Zeilen mit G/D/K/.' (Laufzeitform)."""
+    w, h, blob = _PACKED[name]
+    raw = zlib.decompress(base64.b85decode(blob))
+    return tuple("".join(_SPRITE_CHARS[v] for v in raw[y * w:(y + 1) * w])
+                 for y in range(h))
 
-PTERA_SPRITE_1 = (   # Pteranodon, Phase 1 (schaut nach rechts, Flügel oben)
-    "................................................",
-    ".....KKKKKK.....................................",
-    "...KKGGGGGGKKK..................................",
-    "..KGGGGGGGGGGGKKKK......KK......................",
-    "..KGGDDDDDDDGGGGGGK....KDDK.........KKKKKK......",
-    "...KDDDDDDDDDDDDGGGK....KDDK.....KKKGGGGGGKK....",
-    "....KKDDDDDDDDDDDDGGK...KDDDKKK.KGGGGDDDDGGGKK..",
-    "......KKKDDDDDDDDDDGGK...KDDDDDKGGDDDDDDDDDGGGK.",
-    ".........KKKDDDDDDDDGGK...KDDDDDKDDDDDDDDDDDDGGK",
-    "............KKDDDDDDGGK...KDDDDDDKDDDDKKKKDDDDGK",
-    "..............KDDDDDDGGK..KDDDKDDGKDKK....KKDDGK",
-    "...............KDDDDDDGGKKDKDDDDGGGK........KKK.",
-    "................KDDDDDKKDDDDDKKGGGGGK...........",
-    "................KDDDKKDDDDDDDDDKKKGGGK..........",
-    ".................KKKDDDDDDDDDKK...KGGK..........",
-    ".................KDDDDDDDDDDK......KK...........",
-    "................KDDDDDDDDDKK....................",
-    "............KKKKGGDDDDDDKK......................",
-    "...........KGGGGGGKDDDKK........................",
-    "...........KGGGGKKGDDK..........................",
-    "............KKKKGGGGK...........................",
-    ".............KGGGGKK............................",
-    ".............KGGKK..............................",
-    "..............KK................................",
-    "................................................",
-    "................................................",
-    "................................................",
-    "................................................",
-    "................................................",
-    "................................................",
-    "................................................",
-    "................................................",
-    "................................................",
-    "................................................",
-    "................................................",
-    "................................................",
-)
 
-PTERA_SPRITE_2 = (   # Pteranodon, Phase 2 (schaut nach rechts, Flügel unten)
-    "................................................",
-    "................................................",
-    "................................................",
-    "........................KK......................",
-    "......KKKKKKK..........KDDK.....................",
-    "....KKGGGGGGGKKKKK......KDDK......KKKKKKK.......",
-    "..KKGGGDDDDDGGGGGGKK....KDDDKKK.KKGGGGGGGKK.....",
-    ".KGGGDDDDDDDDDDDDGGGK....KDDDDDKGGGDDDDDGGGKK...",
-    ".KGDDDDDDDDDDDDDDDDGGK....KDDDDDKDDDDDDDDDGGGK..",
-    ".KGDDDDDDDDDDDDDDDDDGGK...KDDDDDDKDDDDDDDDDGGGK.",
-    "..KKKKKDDDDDDDDDDDDDDGGK..KDDDKDDGKDDDKKDDDDDGK.",
-    ".......KKKKKKKDDDDDDDDGGKKDKDDDDGGGKDK..KKDDDGGK",
-    "..............KKDDDDDDDKKDDDDKKGGGGGK.....KDDDGK",
-    "................KDDDDKKDDDDDDDDKKKGGGK.....KDDGK",
-    ".................KDDKDDDDDDDDKK...KGGK......KKK.",
-    ".................KKKDDDDDDDDK......KK...........",
-    "...............KKDDDDDDDDDKK....................",
-    "............KKKGGGDDDDDDKK......................",
-    "...........KGGGGGGKDDDKK........................",
-    "...........KGGGKKKGDDK..........................",
-    "............KKK.KGGGK...........................",
-    "................KGGK............................",
-    "...............KGGGK............................",
-    "...............KGGK.............................",
-    "................KK..............................",
-    "................................................",
-    "................................................",
-    "................................................",
-    "................................................",
-    "................................................",
-    "................................................",
-    "................................................",
-    "................................................",
-    "................................................",
-    "................................................",
-    "................................................",
-)
+# ---------------------------------------------------------
+# Dino-Sprites fuer die Kopfzeilen-Animation, je zwei Phasen (48 x 36),
+# Vorlagen: tmp/sprites_png/
+# ---------------------------------------------------------
+BRONTO_SPRITE_1 = _sprite("BRONTO_SPRITE_1")   # Brontosaurus, Phase 1 (schaut nach links)
+BRONTO_SPRITE_2 = _sprite("BRONTO_SPRITE_2")   # Brontosaurus, Phase 2 (schaut nach links)
+TREX_SPRITE_1 = _sprite("TREX_SPRITE_1")   # T-Rex, Phase 1 (schaut nach links)
+TREX_SPRITE_2 = _sprite("TREX_SPRITE_2")   # T-Rex, Phase 2 (schaut nach links)
+PTERA_SPRITE_1 = _sprite("PTERA_SPRITE_1")   # Pteranodon, Phase 1 (schaut nach rechts)
+PTERA_SPRITE_2 = _sprite("PTERA_SPRITE_2")   # Pteranodon, Phase 2 (schaut nach rechts)
 
 
 DINO_COLORS = {"G": (0, 210, 106, 255), "D": (0, 132, 99, 255),
                "K": (28, 28, 28, 255)}
+# Hintergrund (Berge): gleiche Palette, aber gedaempft, damit die Dinos
+# davor stehen und nicht mit der Landschaft verschmelzen.
+BERG_COLORS = {"G": (0, 118, 60, 255), "D": (0, 74, 56, 255),
+               "K": (14, 20, 18, 255)}
+# Mittelgrund (Baeume/Straeucher): zwischen Bergen und Dinos
+TREE_COLORS = {"G": (0, 172, 88, 255), "D": (0, 106, 78, 255),
+               "K": (22, 28, 26, 255)}
 
 
-def _sprite_png(rows):
+def _lerp_px(a, b, t):
+    """Farbe b mit Anteil t ueber a - ohne dunklen Rand an Transparenz."""
+    if a[3] == 0 and b[3] == 0:
+        return (0, 0, 0, 0)
+    if a[3] == 0:
+        return (b[0], b[1], b[2], round(b[3] * (1 - t)))
+    if b[3] == 0:
+        return (a[0], a[1], a[2], round(a[3] * (1 - t)))
+    return tuple(round(a[i] + (b[i] - a[i]) * t) for i in range(4))
+
+
+def _shift_columns(px, frac):
+    """Pixelmatrix horizontal um frac (0 < frac < 1) nach links schieben."""
+    if frac <= 0:
+        return px
+    w = len(px[0])
+    out = []
+    for row in px:
+        out.append([_lerp_px(row[x], row[x + 1] if x + 1 < w else row[x], frac)
+                    for x in range(w)])
+    return out
+
+
+def _scale_rows(rows, factor):
+    """Sprite-Zeilen ganzzahlig vergroessern (Nearest Neighbour, Pixelart)."""
+    if factor <= 1:
+        return rows
+    out = []
+    for row in rows:
+        big = "".join(ch * factor for ch in row)
+        out.extend([big] * factor)
+    return out
+
+
+def _sprite_png(rows, colors=None):
     """ASCII-Sprite -> PNG-Bytes (1 Zeichen = 1 Pixel, '.' = transparent)."""
-    return _png_pixels([[DINO_COLORS.get(ch, (0, 0, 0, 0)) for ch in row]
+    colors = colors or DINO_COLORS
+    return _png_pixels([[colors.get(ch, (0, 0, 0, 0)) for ch in row]
                         for row in rows])
 
 
@@ -1488,9 +1413,106 @@ DINO_RUNNERS = (
     _dino_spec("T-Rex", (TREX_SPRITE_1, TREX_SPRITE_2),
                "left", speed=22, frame_ms=620),
     _dino_spec("Pteranodon", (PTERA_SPRITE_1, PTERA_SPRITE_2),
-               "right", speed=44, frame_ms=460, fly=20),
+               "right", speed=44, frame_ms=460, fly="canopy"),
 )
 DINO_H = max(spec["h"] for spec in DINO_RUNNERS)
+
+# ---------------------------------------------------------
+# Side-Scroller-Hintergrund: Berge (Unterkante = Grundlinie)
+# ---------------------------------------------------------
+BERG1_SPRITE = _sprite("BERG1_SPRITE")   # Bergkette 1
+BERG2_SPRITE = _sprite("BERG2_SPRITE")   # Bergkette 2
+BERG3_SPRITE = _sprite("BERG3_SPRITE")   # Bergkette 3
+BERG4_SPRITE = _sprite("BERG4_SPRITE")   # Felswand
+
+BERG_PANORAMA = (BERG1_SPRITE, BERG2_SPRITE, BERG3_SPRITE, BERG4_SPRITE)
+
+# ---------------------------------------------------------
+# Baeume 1x (Reserve fuer einen Vordergrund, Unterkante = Standlinie)
+# ---------------------------------------------------------
+TANNE_GROSS = _sprite("TANNE_GROSS")   # Tanne, gross
+TANNE_KLEIN = _sprite("TANNE_KLEIN")   # Tanne, klein
+BAUM_GROSS = _sprite("BAUM_GROSS")   # Laubbaum
+STRAUCH_GROSS = _sprite("STRAUCH_GROSS")   # Strauch, gross
+STRAUCH_KLEIN = _sprite("STRAUCH_KLEIN")   # Strauch, klein
+GRAS = _sprite("GRAS")   # Grasbueschel
+
+# ---------------------------------------------------------
+# Baeume 2x (Mittelgrund, eigene Entwuerfe)
+# ---------------------------------------------------------
+TANNE_GROSS_2X = _sprite("TANNE_GROSS_2X")   # Tanne, gross (2x)
+TANNE_KLEIN_2X = _sprite("TANNE_KLEIN_2X")   # Tanne, klein (2x)
+BAUM_GROSS_2X = _sprite("BAUM_GROSS_2X")   # Laubbaum (2x)
+STRAUCH_GROSS_2X = _sprite("STRAUCH_GROSS_2X")   # Strauch, gross (2x)
+STRAUCH_KLEIN_2X = _sprite("STRAUCH_KLEIN_2X")   # Strauch, klein (2x)
+GRAS_2X = _sprite("GRAS_2X")   # Grasbueschel (2x)
+
+# ---------------------------------------------------------
+# Vegetationsreihen.  Die Zusammenstellung wird bei jedem Start
+# zufaellig gewuerfelt (Vorlagen, Reihenfolge und Abstaende);
+# Formen duerfen ueber das Kachelende hinausragen und werden dort
+# umgebrochen, damit die Kachel nahtlos bleibt.
+# ---------------------------------------------------------
+TREE_BAND_W = 720        # Kachelbreite der vorderen Reihe
+TREE_LIFT = 12           # Standlinie: so viele Pixel ueber der Dino-Grundlinie
+TREE_SPEED = 9.0         # px/s
+
+# Hintere Reihe (zwischen Bergen und vorderer Reihe)
+TREE_BACK_W = 640
+TREE_BACK_LIFT = 24
+TREE_BACK_SPEED = 5.5
+TREE_BACK_COLORS = {"G": (0, 138, 70, 255), "D": (0, 84, 62, 255),
+                    "K": (17, 23, 21, 255)}
+
+# Vordergrund (2x-Formen, vor den Dinos auf der Grundlinie)
+TREE_FRONT_W = 560
+TREE_FRONT_LIFT = 0
+TREE_FRONT_SPEED = 15.0
+
+
+def _make_band(choices, width, gap):
+    """Reihe zufaellig zusammenstellen: (Sprite, x) fuer eine Kachel.
+
+    `choices` ist eine Folge von (Sprite, Gewicht); `gap` der Bereich der
+    Abstaende zwischen zwei Formen (Pixel).
+    """
+    sprites = [sprite for sprite, _ in choices]
+    weights = [weight for _, weight in choices]
+    band, x = [], 0
+    while True:
+        sprite = random.choices(sprites, weights)[0]
+        band.append((sprite, x))
+        x += len(sprite[0]) + random.randint(*gap)
+        if x >= width:
+            return tuple(band)
+
+
+TREE_BAND = _make_band(
+    ((TANNE_GROSS_2X, 1), (TANNE_KLEIN_2X, 3), (BAUM_GROSS_2X, 1),
+     (STRAUCH_GROSS_2X, 4), (STRAUCH_KLEIN_2X, 4), (GRAS_2X, 3)),
+    TREE_BAND_W, (6, 20))
+
+TREE_BACK_BAND = _make_band(
+    ((TANNE_KLEIN_2X, 3), (STRAUCH_GROSS_2X, 3), (STRAUCH_KLEIN_2X, 4),
+     (GRAS_2X, 4)),
+    TREE_BACK_W, (8, 24))
+
+TREE_FRONT_BAND = _make_band(
+    ((GRAS_2X, 4), (STRAUCH_KLEIN_2X, 4), (STRAUCH_GROSS_2X, 3),
+     (TANNE_KLEIN_2X, 1)),
+    TREE_FRONT_W, (30, 80))
+
+TREE_FRONT_H = max(len(sprite) for sprite, _ in TREE_FRONT_BAND)
+TREE_BACK_H = max(len(sprite) for sprite, _ in TREE_BACK_BAND)
+
+BG_SCALE = 2             # Berge 2x vergroessern (ganzzahlig, Pixelart)
+BERG_H = max(len(part) for part in BERG_PANORAMA) * BG_SCALE
+TREE_H = max(len(sprite) for sprite, _ in TREE_BAND)
+BG_GAP = 23              # Bergfuss ueber der Dino-Grundlinie (halber Abstand)
+# Platz ueber der Grundlinie: Berge oder Vegetationsreihen - was am hoechsten ist
+SCENE_H = max(DINO_H, TREE_LIFT + TREE_H, TREE_BACK_LIFT + TREE_BACK_H,
+              TREE_FRONT_LIFT + TREE_FRONT_H, BG_GAP + BERG_H)
+
 
 
 class _DinoRunner:
@@ -1506,7 +1528,8 @@ class _DinoRunner:
         self.frame = 0
         self.clock = 0.0
         self.item = canvas.create_image(round(self.x), top, anchor="nw",
-                                        image=self.photos[self.dir][0])
+                                        image=self.photos[self.dir][0],
+                                        tags="dino")
 
     @property
     def width(self):
@@ -1533,6 +1556,8 @@ class _DinoScene:
     die Fläche und verschwinden wieder. Jeder Typ kommt höchstens einmal
     gleichzeitig vor (mehrere verschiedene also parallel). Tempo:
     Brontosaurus < T-Rex < Pteranodon, der Pteranodon fliegt oben.
+    Ebenen von hinten nach vorn: Bergkette (langsam), Baumreihe
+    (schneller), Dinos.  Beide Landschaftsbaender laufen nach links.
     """
 
     TICK_MS = 40
@@ -1540,6 +1565,9 @@ class _DinoScene:
     SPAWN_MIN_MS = 1500
     SPAWN_MAX_MS = 4200
     ENTRY_MARGIN = 70
+    BG_SPEED = 3.0                # Panorama: Pixel pro Sekunde (langsam)
+    BG_SCALE = BG_SCALE           # Berge in doppelter Groesse
+    BG_SUBSTEPS = 4               # Zwischenbilder je Pixel (0,25 px = ruckelfrei)
 
     def __init__(self, parent, width=180, height=40):
         self.w = width
@@ -1548,16 +1576,46 @@ class _DinoScene:
                                 bg=BG, highlightthickness=0)
         self.runners = []
         self._line = None
+        self._bg_items = []
+        self._bg_x = 0.0
+        self._bg_photos, self._bg_w, self._bg_h = self._build_bg()
+        self._bg_k = -1               # aktuell gezeigtes Zwischenbild
+        self._tree_photo, self._tree_h = self._build_band(
+            TREE_BAND, TREE_BAND_W, TREE_COLORS)
+        back_photo, self._back_h = self._build_band(
+            TREE_BACK_BAND, TREE_BACK_W, TREE_BACK_COLORS)
+        front_photo, self._front_h = self._build_band(
+            TREE_FRONT_BAND, TREE_FRONT_W, DINO_COLORS)
+        self._bands = [
+            {"tag": "trees_back", "photo": back_photo, "w": TREE_BACK_W,
+             "h": self._back_h, "lift": TREE_BACK_LIFT,
+             "speed": TREE_BACK_SPEED, "x": 0.0, "items": []},
+            {"tag": "trees", "photo": self._tree_photo, "w": TREE_BAND_W,
+             "h": self._tree_h, "lift": TREE_LIFT,
+             "speed": TREE_SPEED, "x": 0.0, "items": []},
+            {"tag": "front", "photo": front_photo, "w": TREE_FRONT_W,
+             "h": self._front_h, "lift": TREE_FRONT_LIFT,
+             "speed": TREE_FRONT_SPEED, "x": 0.0, "items": []},
+        ]
         self.spawn_clock = 250        # erster Dino kommt gleich
         self.photos = self._build_photos()
         self.canvas.bind("<Configure>", self._on_resize)
         self._draw_ground()
+        self._layout_bg()
+        self._layout_bands()
         self._tick()
 
     # -- Vorbereitung ------------------------------------------------
     @property
     def dino_h(self):
         return DINO_H
+
+    @property
+    def scene_h(self):
+        """Platz ueber der Grundlinie, den die Ebenen brauchen."""
+        return max(DINO_H, self._tree_h + TREE_LIFT,
+                   self._back_h + TREE_BACK_LIFT,
+                   self._front_h + TREE_FRONT_LIFT, BG_GAP + self._bg_h)
 
     def _build_photos(self):
         """Beide Phasen jeder Figur in beiden Laufrichtungen vorrendern."""
@@ -1580,11 +1638,137 @@ class _DinoScene:
             return {}
         return photos
 
+    def _build_bg(self):
+        """BERG_PANORAMA nebeneinander zu einem Bild (unterkantenbuendig)."""
+        h = max(len(part) for part in BERG_PANORAMA)
+        rows = []
+        for y in range(h):
+            line = ""
+            for part in BERG_PANORAMA:
+                pad = h - len(part)
+                line += part[y - pad] if y >= pad else "." * len(part[0])
+            rows.append(line)
+        rows = _scale_rows(rows, self.BG_SCALE)          # 2x -> 66 Zeilen
+        px = [[BERG_COLORS.get(ch, (0, 0, 0, 0)) for ch in row]
+              for row in rows]
+        try:
+            photos = [tk.PhotoImage(data=_png_pixels(
+                _shift_columns(px, k / self.BG_SUBSTEPS)))
+                for k in range(self.BG_SUBSTEPS)]
+        except tk.TclError:
+            return [], 0, 0         # Tk ohne PNG-Unterstuetzung
+        return photos, len(rows[0]), len(rows)     # Masse des skalierten Bilds
+
+    @property
+    def _bg_y(self):
+        """Oberkante des Panoramas: Bergfuss BG_GAP Pixel ueber der Grundlinie."""
+        return max(0, self.ground_y - BG_GAP - self._bg_h)
+
+    def _layout_bg(self):
+        """Panorama so oft kacheln, dass die Flaeche lueckenlos gefuellt ist."""
+        for item in self._bg_items:
+            self.canvas.delete(item)
+        self._bg_items = []
+        if not self._bg_photos:
+            return
+        self._bg_k = -1
+        for i in range(self.w // self._bg_w + 2):
+            self._bg_items.append(self.canvas.create_image(
+                0, self._bg_y, anchor="nw", image=self._bg_photos[0],
+                tags="bg"))
+        self._restack()
+        self._scroll_bg(0.0)
+
+    def _scroll_bg(self, dt):
+        """Panorama nach links schieben - in Viertelpixel-Schritten.
+
+        Ganzzahlige Kachel-Abstaende (kein Springen einzelner Kacheln) und
+        vorgerenderte Zwischenbilder fuer den Rest: dadurch wandert das Bild
+        bei 3 px/s zwoelfmal pro Sekunde weiter statt nur dreimal.
+        """
+        if not self._bg_items:
+            return
+        self._bg_x = (self._bg_x + self.BG_SPEED * dt) % self._bg_w
+        units = round(self._bg_x * self.BG_SUBSTEPS)
+        x0, k = divmod(units, self.BG_SUBSTEPS)
+        if k != self._bg_k:
+            self._bg_k = k
+            for item in self._bg_items:
+                self.canvas.itemconfigure(item, image=self._bg_photos[k])
+        for i, item in enumerate(self._bg_items):
+            self.canvas.coords(item, i * self._bg_w - x0, self._bg_y)
+
+    def _build_band(self, band, width, colors):
+        """Vegetationsreihe als ein Bild (unterkantenbuendig)."""
+        h = max(len(sprite) for sprite, _ in band)
+        rows = [["."] * width for _ in range(h)]
+        for sprite, x0 in band:
+            pad = h - len(sprite)
+            for y, line in enumerate(sprite):
+                for x, ch in enumerate(line):
+                    if ch != ".":
+                        rows[pad + y][(x0 + x) % width] = ch   # Kachel-Umbruch
+        try:
+            photo = tk.PhotoImage(data=_sprite_png(["".join(r) for r in rows],
+                                                  colors))
+        except tk.TclError:
+            return None, 0
+        return photo, h
+
+    def _band_top(self, band):
+        """Oberkante einer Reihe: Standlinie band['lift'] ueber den Dinos."""
+        return self.ground_y - band["lift"] + 1 - band["h"]
+
+    def _layout_bands(self):
+        """Alle Vegetationsreihen so oft kacheln, dass die Flaeche gefuellt ist."""
+        for band in self._bands:
+            for item in band["items"]:
+                self.canvas.delete(item)
+            band["items"] = []
+            if not band["photo"]:
+                continue
+            for _ in range(self.w // band["w"] + 2):
+                band["items"].append(self.canvas.create_image(
+                    0, self._band_top(band), anchor="nw",
+                    image=band["photo"], tags=band["tag"]))
+            self._scroll_band(band, 0.0)
+        self._restack()
+
+    def _scroll_band(self, band, dt):
+        """Reihe nach links schieben - je weiter hinten, desto langsamer."""
+        if not band["items"]:
+            return
+        band["x"] = (band["x"] + band["speed"] * dt) % band["w"]
+        x0 = round(band["x"])
+        top = self._band_top(band)
+        for i, item in enumerate(band["items"]):
+            self.canvas.coords(item, i * band["w"] - x0, top)
+
+    def _scroll_bands(self, dt):
+        for band in self._bands:
+            self._scroll_band(band, dt)
+
+    def _restack(self):
+        """Ebenen von hinten nach vorn: Berge, Reihen, Linie, Dinos, Vordergrund."""
+        self.canvas.tag_lower("bg")
+        self.canvas.tag_raise("trees_back")
+        self.canvas.tag_raise("trees")
+        self.canvas.tag_raise("ground")
+        self.canvas.tag_raise("dino")
+        self.canvas.tag_raise("front")
+
+    def _fly(self, spec):
+        """Flughoehe ueber der Grundlinie in Pixel ('canopy' = Baumwipfel)."""
+        if spec["fly"] == "canopy":
+            return TREE_LIFT + self._tree_h
+        return spec["fly"]
+
     def _top_for(self, spec):
         """Oberkante (y) des Sprites bei der aktuellen Grundlinie."""
         foot = spec["foot"]
-        if spec["fly"]:
-            base = max(foot + 1, self.ground_y - spec["fly"])
+        fly = self._fly(spec)
+        if fly:
+            base = max(foot + 1, self.ground_y - fly)
         else:
             base = self.ground_y - 1
         return base - foot
@@ -1593,14 +1777,17 @@ class _DinoScene:
         if self._line is not None:
             self.canvas.delete(self._line)
         self._line = self.canvas.create_line(0, self.ground_y, self.w,
-                                             self.ground_y, fill=BORDER)
-        self.canvas.tag_lower(self._line)
+                                             self.ground_y, fill=BORDER,
+                                             tags="ground")
+        self._restack()
 
     # -- Steuerung ---------------------------------------------------
     def set_ground(self, y):
         """Grundlinie im Canvas setzen (z. B. auf die Unterkante der Unterzeile)."""
         self.ground_y = int(y)
         self._draw_ground()
+        self._layout_bg()
+        self._layout_bands()
         for r in self.runners:
             r.top = self._top_for(r.spec)
             self.canvas.coords(r.item, round(r.x), r.top)
@@ -1608,6 +1795,8 @@ class _DinoScene:
     def _on_resize(self, event):
         self.w = max(40, event.width)
         self._draw_ground()
+        self._layout_bg()
+        self._layout_bands()
 
     def _entry_free(self, direction):
         """Ist der Rand frei, an dem der Dino auftauchen soll?"""
@@ -1637,9 +1826,12 @@ class _DinoScene:
         self.runners.append(_DinoRunner(self.canvas, spec,
                                         self.photos[spec["name"]],
                                         direction, x, self._top_for(spec)))
+        self._restack()          # Vordergrund bleibt vor den Dinos
 
     def _tick(self):
         dt = self.TICK_MS / 1000.0
+        self._scroll_bg(dt)
+        self._scroll_bands(dt)
         for r in list(self.runners):
             r.step(dt)
             if r.gone(self.w):
@@ -1658,19 +1850,22 @@ class _DinoScene:
 # ---------------------------------------------------------
 header = tk.Frame(root, bg=BG)
 header.pack(fill="x", padx=18, pady=(16, 8))
-tk.Label(header, text="🦖", bg=BG, fg=TEXT, font=(F(18))).pack(side="left")
+tk.Label(header, text="🦖", bg=BG, fg=TEXT,
+         font=(F(18))).pack(side="left", anchor="s")
 title_box = tk.Frame(header, bg=BG)
-title_box.pack(side="left", padx=(10, 14))   # ~16 px bis zur Animation
+title_box.pack(side="left", anchor="s", padx=(10, 14))
+#                                        ~16 px bis zur Animation
 ttk.Label(title_box, text="ARK ASA", style="Header.TLabel").pack(anchor="w")
 sub_label = ttk.Label(title_box, text="Client Configuration Manager (CCM)",
                       style="Sub.TLabel")
 sub_label.pack(anchor="w")
-ttk.Label(header, text="v1.0", style="Sub.TLabel").pack(side="right")
+ttk.Label(header, text="v1.0",
+          style="Sub.TLabel").pack(side="right", anchor="s")
 
 # Animationsfläche: Dinos laufen zufällig von links oder rechts herein.
 # Das Canvas füllt den freien Platz, die Grundlinie liegt auf der Unterkante
 # der Unterzeile (ca. 16 px Abstand zur Schrift links).
-dino_scene = _DinoScene(header, width=180, height=40)
+dino_scene = _DinoScene(header, width=180, height=SCENE_H + 2)
 dino_scene.canvas.pack(side="right", fill="both", expand=True, padx=(0, 10))
 
 
@@ -1682,7 +1877,7 @@ def align_dino_ground():
         return
     bottom = (sub_label.winfo_rooty() - dino_scene.canvas.winfo_rooty()
               + sub_label.winfo_height())
-    bottom = max(bottom, dino_scene.dino_h + 2)    # Platz für den Dino oben
+    bottom = max(bottom, dino_scene.scene_h + 2)   # Platz fuer alle Ebenen
     dino_scene.set_ground(min(bottom, height - 2))
 
 
