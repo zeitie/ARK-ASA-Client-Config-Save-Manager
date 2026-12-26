@@ -15,6 +15,7 @@ _old/
 ccm~*.py
 
 # --- Hilfs- und Fremdverzeichnisse ---
+tmp/
 script/
 pylinux/
 .venv/
