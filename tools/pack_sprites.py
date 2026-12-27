@@ -25,6 +25,10 @@ GROUPS = [
         ("TREX_SPRITE_2", "T-Rex, Phase 2 (schaut nach links)"),
         ("PTERA_SPRITE_1", "Pteranodon, Phase 1 (schaut nach rechts)"),
         ("PTERA_SPRITE_2", "Pteranodon, Phase 2 (schaut nach rechts)"),
+        ("TRICERATOPS_SPRITE_1", "Triceratops, Phase 1 (schaut nach links), "
+         "54 x 38"),
+        ("TRICERATOPS_SPRITE_2", "Triceratops, Phase 2 (schaut nach links), "
+         "54 x 38"),
     ]),
     ("Berge (Side-Scroller-Hintergrund, Unterkante = Grundlinie)", [
         ("BERG1_SPRITE", "Bergkette 1"),

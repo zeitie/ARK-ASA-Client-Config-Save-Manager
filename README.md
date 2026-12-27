@@ -29,7 +29,7 @@ Runs on **Windows and Linux**; backups are interchangeable between both systems.
 - **Live status** of ARK process (CPU load and RAM usage)
 - **Self-closing messages**: pure info messages disappear after 10 seconds automatically
 - **Single-instance protection**: only one CCM window runs at a time
-- **Animated header**: bronto, T-Rex and pteranodon randomly run in from either side (ptera flies above, speed bronto < T-Rex < ptera)
+- **Animated header**: bronto, triceratops, T-Rex and pteranodon randomly run in from either side (ptera flies above, speed bronto < triceratops < T-Rex < ptera)
 
 ---
 
@@ -378,7 +378,7 @@ Läuft unter **Windows und Linux**, Sicherungen sind zwischen beiden Systemen au
 - **Live-Status** des ARK-Prozesses (CPU-Last und RAM-Bedarf)
 - **Selbstschließende Meldungen**: reine Infos verschwinden nach 10 Sekunden von selbst
 - **Single-Instance-Schutz**: es läuft immer nur ein CCM-Fenster
-- **Animierter Header**: Brontosaurus, T-Rex und Pteranodon laufen zufällig von links oder rechts durch die Kopfzeile (Ptera fliegt oben, Tempo Bronto < T-Rex < Ptera)
+- **Animierter Header**: Brontosaurus, Triceratops, T-Rex und Pteranodon laufen zufällig von links oder rechts durch die Kopfzeile (Ptera fliegt oben, Tempo Bronto < Triceratops < T-Rex < Ptera)
 
 ---
 

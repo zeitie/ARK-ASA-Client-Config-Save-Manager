@@ -1258,6 +1258,17 @@ _PACKED = {
             "vJ(D-FZflCnJLM6;9)HE8DD;N)yDT^K-E_$9nYX=pNl$rfsz>NOG6&bomIZw^L>Ri>dJXr7P"
             "_Gv5alG#eh1yIhR}->*{Y)OzDQ`WW_}ZoVnFN0YZltX8?cPmA{5^gPCY8Nd6_U%fi(0}2TPu"
             "m"),
+    "TRICERATOPS_SPRITE_1": (54, 38,
+            "c-rlhK@P+q2t^D3{&yY)3br~zyPITK7}N4V^uuxd?Y9lDAjTVrUto_YG;;{?Z5sg8OuQP@bL"
+            "mz>V3&);8X~SdSb>|NWuXxX9n>S{6d|q;WTj<TkMDPG{#6QIOW&0!x|KgcOH4|MTs2CZ2)k4"
+            "h22XJ!52!&2%sDpS7jLmp`GxsLsUE?Ep|0$N=UcMnk`7VHZ;z;^N;362d1{!wcYLeAR}Bpn%"
+            "aYpmw)OEyA)N*>KFq4~=Q4A+h*_t3+tn~|c={YcHX5n>sHd%zQIN-0h1hz~o%#Us1qUk"),
+    "TRICERATOPS_SPRITE_2": (54, 38,
+            "c-rlhOA^E&2t<Q@|2vO>s8LkL)hwnLNh*~mpFls)U%w(;K?yfdy1>4okX4~51<GPFQ?)SIQJ"
+            "YvK%7~<>2S{K9I89NBB9CkDz@Vm>-hxvSTKhnyv@=yO`Lq<1PMA`y6n+X(^sat}{KB}D7R#Z"
+            "WVDb@R6KbYVLm1*wBQ|x}g-(<oYQ!)y3o4<XCJdQjMd>{1?C{2mWOjEcwy`GI^j1*rX)Pkcw"
+            "9wFD;e)BI4s}{ATn^?_*l#yR3THQ{ri0=nLH{xLs0T#M4yFAVo+Ih0S9RBj`+}GygN~H_HEE"
+            "-n<GUdr&M5~}"),
     "BERG1_SPRITE": (48, 33,
             "c-rlg!4`!e2t;${|Nr?V5`qUkv1#?#RB{JKwCnoES3$Cbx7Jw0D}o|F@YjMH2jBA@E%RpqC4"
             "&2tfFq|8nZ5F<fG`L2+uiU4tbfnnwbAyxx7(j{nz=xht>Uz{+cCB1Y@_&z_xSUPgP(w_H{^o"
@@ -1328,8 +1339,8 @@ def _sprite(name):
 
 
 # ---------------------------------------------------------
-# Dino-Sprites fuer die Kopfzeilen-Animation, je zwei Phasen (48 x 36),
-# Vorlagen: tmp/sprites_png/
+# Dino-Sprites fuer die Kopfzeilen-Animation, je zwei Phasen (48 x 36,
+# Triceratops 54 x 38), Vorlagen: tmp/sprites_png/
 # ---------------------------------------------------------
 BRONTO_SPRITE_1 = _sprite("BRONTO_SPRITE_1")   # Brontosaurus, Phase 1 (schaut nach links)
 BRONTO_SPRITE_2 = _sprite("BRONTO_SPRITE_2")   # Brontosaurus, Phase 2 (schaut nach links)
@@ -1337,6 +1348,8 @@ TREX_SPRITE_1 = _sprite("TREX_SPRITE_1")   # T-Rex, Phase 1 (schaut nach links)
 TREX_SPRITE_2 = _sprite("TREX_SPRITE_2")   # T-Rex, Phase 2 (schaut nach links)
 PTERA_SPRITE_1 = _sprite("PTERA_SPRITE_1")   # Pteranodon, Phase 1 (schaut nach rechts)
 PTERA_SPRITE_2 = _sprite("PTERA_SPRITE_2")   # Pteranodon, Phase 2 (schaut nach rechts)
+TRICERATOPS_SPRITE_1 = _sprite("TRICERATOPS_SPRITE_1")   # Triceratops, Phase 1 (schaut nach links)
+TRICERATOPS_SPRITE_2 = _sprite("TRICERATOPS_SPRITE_2")   # Triceratops, Phase 2 (schaut nach links)
 
 
 DINO_COLORS = {"G": (0, 210, 106, 255), "D": (0, 132, 99, 255),
@@ -1406,10 +1419,12 @@ def _dino_spec(name, frames, faces, speed, frame_ms, fly=0):
     }
 
 
-# Reihenfolge = Geschwindigkeit aufsteigend: Bronto < T-Rex < Ptera
+# Reihenfolge = Geschwindigkeit aufsteigend: Bronto < Triceratops < T-Rex < Ptera
 DINO_RUNNERS = (
     _dino_spec("Brontosaurus", (BRONTO_SPRITE_1, BRONTO_SPRITE_2),
                "left", speed=11, frame_ms=900),
+    _dino_spec("Triceratops", (TRICERATOPS_SPRITE_1, TRICERATOPS_SPRITE_2),
+               "left", speed=16, frame_ms=780),
     _dino_spec("T-Rex", (TREX_SPRITE_1, TREX_SPRITE_2),
                "left", speed=22, frame_ms=620),
     _dino_spec("Pteranodon", (PTERA_SPRITE_1, PTERA_SPRITE_2),
@@ -1554,14 +1569,15 @@ class _DinoScene:
 
     Lässt zufällig Dinos von links oder rechts hereinlaufen; sie überqueren
     die Fläche und verschwinden wieder. Jeder Typ kommt höchstens einmal
-    gleichzeitig vor (mehrere verschiedene also parallel). Tempo:
-    Brontosaurus < T-Rex < Pteranodon, der Pteranodon fliegt oben.
+    gleichzeitig vor, es dürfen also alle vier Arten parallel unterwegs sein.
+    Tempo: Brontosaurus < Triceratops < T-Rex < Pteranodon, der Pteranodon
+    fliegt oben.
     Ebenen von hinten nach vorn: Bergkette (langsam), Baumreihe
     (schneller), Dinos.  Beide Landschaftsbaender laufen nach links.
     """
 
     TICK_MS = 40
-    MAX_RUNNERS = 3
+    MAX_RUNNERS = len(DINO_RUNNERS)   # alle Arten gleichzeitig möglich
     SPAWN_MIN_MS = 1500
     SPAWN_MAX_MS = 4200
     ENTRY_MARGIN = 70
