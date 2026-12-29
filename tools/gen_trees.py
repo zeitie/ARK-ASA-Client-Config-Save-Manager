@@ -1,12 +1,17 @@
 #!/usr/bin/env python3
-"""Einfache Baum-/Strauch-Vorlagen im Stil der Dino-Sprites erzeugen.
+"""Einfache Baum-/Strauch-Vorlagen als 3-Bit-Sprites erzeugen.
 
-Palette wie bei den Dinos: G = Koerper, D = Schattierung, K = Kontur,
-'.' = leer.  Ausgabe: Python-Konstanten + optional PNG-Vorschau.
+Intern wird mit G = Koerper, D = Schattierung, K = Kontur und '.' = leer
+gezeichnet. Die Ausgabe sind direkt gepackte _PACKED-Eintraege mit eigener
+RGB-Palette, optional kommt eine PNG-Vorschau hinzu.
 """
+import os
 import struct
 import sys
 import zlib
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import pack_sprites as pk                                  # noqa: E402
 
 COLORS = {"G": (0, 210, 106), "D": (0, 132, 99), "K": (28, 28, 28)}
 
@@ -128,12 +133,6 @@ SPRITES_2X = [
 SPRITES = SPRITES_1X + SPRITES_2X
 
 
-def block(rows_name):
-    out = [f"{rows_name} = ("]
-    out += [f'    "{r}",' for r in rows_name[1]]
-    return out
-
-
 def png(rows, scale=8, bg=(20, 26, 23)):
     w, h = len(rows[0]), len(rows)
     mat = []
@@ -162,14 +161,14 @@ if __name__ == "__main__":
     elif "--2x" in sys.argv:
         gruppe = SPRITES_2X
     made = []
+    entries = {}
     for name, w, h, fn in gruppe:
         rows = draw(w, h, fn(w, h))
         made.append((name, rows))
+        indexed = tuple(bytes(pk.CHARS.index(ch) for ch in row) for row in rows)
+        entries[name] = pk.pack(indexed, pk.BASE_COLORS)
         print(f"# {name}: {w} x {h}", file=sys.stderr)
-        print(f"{name} = (")
-        for r in rows:
-            print(f'    "{r}",')
-        print(")\n")
+    print(pk.dict_body(entries))
     if "--png" in sys.argv:
         breite = sum(len(r[0]) for _, r in made) + 4 * len(made)
         hoehe = max(len(r) for _, r in made)

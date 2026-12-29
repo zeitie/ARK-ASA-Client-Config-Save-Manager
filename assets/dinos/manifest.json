@@ -1,0 +1,67 @@
+{
+  "source": "dino_pixel_by_luis_d_valerio.png",
+  "artist": "Luis D. Valerio",
+  "dinos": [
+    {
+      "name": "PTERA",
+      "frames": [
+        "PTERA_1.png",
+        "PTERA_2.png"
+      ],
+      "width": 48,
+      "height": 36,
+      "faces": "left",
+      "speed": 44,
+      "frame_ms": 680,
+      "fly": "canopy"
+    },
+    {
+      "name": "BRONTO",
+      "frames": [
+        "BRONTO_1.png",
+        "BRONTO_2.png"
+      ],
+      "width": 48,
+      "height": 48,
+      "faces": "left",
+      "speed": 11,
+      "frame_ms": 900
+    },
+    {
+      "name": "TRICERATOPS",
+      "frames": [
+        "TRICERATOPS_1.png",
+        "TRICERATOPS_2.png"
+      ],
+      "width": 54,
+      "height": 38,
+      "faces": "left",
+      "speed": 16,
+      "frame_ms": 780
+    },
+    {
+      "name": "TREX",
+      "frames": [
+        "TREX_1.png",
+        "TREX_2.png"
+      ],
+      "width": 48,
+      "height": 36,
+      "faces": "left",
+      "speed": 22,
+      "frame_ms": 620
+    },
+    {
+      "name": "STEGO",
+      "frames": [
+        "STEGO_1.png",
+        "STEGO_2.png"
+      ],
+      "width": 54,
+      "height": 38,
+      "faces": "left",
+      "speed": 18,
+      "frame_ms": 700
+    }
+  ]
+}

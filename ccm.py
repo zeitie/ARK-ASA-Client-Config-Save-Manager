@@ -77,13 +77,13 @@ Hinweis:
  ├──────────────────────┼─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
  │ AutoSave             │ Thread-sicher: Dialog wird über root.after(0, ...) im Haupt-Thread gezeigt (verhindert Tk-Crash aus dem Monitoring-Thread)      │
  ├──────────────────────┼─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
- │ Header-Animation     │ Fünf Ebenen: Berge (2x, 3 px/s), hintere Vegetation (5,5 px/s), mittlere Vegetation (9 px/s), Dinos,                            │
- │                      │ Vordergrundflora (2x, 15 px/s, vor den Dinos); Dinos laufen zufällig von links oder rechts ein (Bronto <                        │
- │                      │ T-Rex < Ptera, Ptera fliegt auf Baumwipfelhöhe); je zwei Phasen (Bronto 48 x 48, sonst 48 x 36);                                │
- │                      │ Grundlinie = Unterkante der Unterzeile (16 px Abstand zum Untertitel)                                                           │
+ │ Header-Animation     │ Fünf Ebenen: Berge (2x, 3 px/s), hintere Vegetation (4,8 px/s), mittlere Vegetation (5,8 px/s), Dinos,                          │
+ │                      │ Vordergrundflora (2x, 11 px/s, vor den Dinos); Dinos laufen zufällig von links oder rechts ein (Tempo: Bronto <                 │
+ │                      │ Triceratops < Stego < T-Rex < Ptera, Ptera fliegt auf Baumwipfelhöhe); je zwei Phasen, Anzeige in 2x (Bronto                    │
+ │                      │ 48 x 48, Triceratops/Stego 54 x 38, T-Rex/Ptera 48 x 36); Grundlinie = Unterkante der Unterzeile (16 px Abstand)                │
  ├──────────────────────┼─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
- │ Sprite-Daten         │ In ccm.py gepackt (1 Byte je Pixel, zlib + Base85) statt ASCII; PNG-Export/-Import mit tools/sprites.py,                        │
- │                      │ bearbeiten im Zeichenprogramm und zurückpacken                                                                                  │
+ │ Sprite-Daten         │ In ccm.py gepackt (3 Bit je Pixel + eigene RGB-Palette mit max. 7 Farben, zlib + Base85); PNG-Export/-Import                    │
+ │                      │ mit tools/sprites.py, bearbeiten im Zeichenprogramm und zurückpacken                                                            │
  ├──────────────────────┼─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
  │ GUI                  │ Modernes Dark Theme mit Karten-Layout (Neue Sicherung / Vorhandene Sicherungen / ARK Client), Header, selbst erzeugte PNG-Icons │
  │                      │ (ohne externe Dateien)                                                                                                          │
@@ -103,16 +103,30 @@ Hinweis:
 import os
 import sys
 import re
+import json
 import math
 import struct
+import time
+import queue
 import base64
 import zlib
 import shutil
 import zipfile
+import threading
+import webbrowser
+import urllib.error
+import urllib.parse
+import urllib.request
 import psutil
 import tkinter as tk
 from tkinter import messagebox
 from tkinter import ttk
+from zipfile import BadZipFile, ZipFile, ZipInfo
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from dataclasses import asdict, dataclass, field
+from html.parser import HTMLParser
+from pathlib import Path, PurePosixPath
+from typing import BinaryIO, Iterable
 import subprocess
 import configparser
 import datetime
@@ -288,6 +302,7 @@ ARK_FILES = ['Config', 'DinoExports', 'LocalProfiles', 'SavedArksLocal', 'SaveGa
 
 _saves_cfg = _cfg_path('SAVES', 'dir') or 'saves'
 SAVES_DIR = _saves_cfg if os.path.isabs(_saves_cfg) else os.path.join(BASE_DIR, _saves_cfg)
+BACKUP_INFO_CACHE = os.path.join(os.path.dirname(_lock_file_path()), "backup-info-cache")
 
 # AutoSave-Watcher: erkennt ARK-Start/-Ende per psutil-Polling. Ein Prozess-
 # Handle gibt es beim Steam-URI-Start nicht, deshalb kein subprocess.wait().
@@ -1217,150 +1232,1120 @@ def show_info(title, message, timeout_ms=_INFO_TIMEOUT_MS):
 
 
 # ---------------------------------------------------------
-# Animierter Dinosaurier (läuft langsam im Header hin und her)
+# Backup-Info: lokale ZIP-Vorschau und optionale CurseForge/CFWidget-
+# Metadaten (ehemals backup_info.py, in ccm.py integriert).
+# Die ZIP wird nie entpackt. Spieler, Karten und Mod-IDs kommen aus
+# ausgewaehlten Eintraegen; online werden ausschliesslich numerische
+# Mod-IDs abgefragt.
 # ---------------------------------------------------------
-# ---------------------------------------------------------
-# Sprite-Daten (gepackt): 1 Byte je Pixel, 0 = leer, 1 = G,
-# 2 = D, 3 = K; zlib-gepackt + Base85.  Gemeinsame Vorlagen:
-#   python3 tools/sprites.py export          # PNGs zum Bearbeiten
-#   python3 tools/sprites.py import <png> --apply
-# Bildpunkte/Formen werden also nicht mehr als ASCII im Quelltext
-# gehalten, sondern hier gepackt und erst zur Laufzeit entpackt.
-# ---------------------------------------------------------
-_SPRITE_CHARS = ".GDK"
-_PACKED = {
-    "BRONTO_SPRITE_1": (48, 48,
-            "c-rli-4=u(2!v(l{olE=5O)`Gu+v>!bW*<o{6R}uGF0PnsRq`w2rFnPDbP%i<9Yv|!(?>=;1"
-            "(!>e+9t<8`cY6{^jrR%L1rTC13?4Lxt5Ceo7R~MKLextRUcBLBxB4EI$z-$9sy2;4i5ee_If"
-            "3Sv@6m0Gxx~lrhS~<BOh7v`<R|!M2@`2sCx=AM^X8c7@u15x6fM)blZJ&?P`vHn1hEjUyI<2"
-            "U%|hZP@Sz%fAHP"),
-    "BRONTO_SPRITE_2": (48, 48,
-            "c-rNb(GGwh2t}p)|NmTRY8nXGYHRW4ItL{&3*ntW3_DISV9iWq6$)w;@=D<2?fI8IXtn^@UX"
-            "TNCCcy(6b{0O%<6q^z#7_&zp?7riy&%!(&M|3*$V)|eg#phBBc2nyyduEIbA}>Z7NzmGh0&J"
-            "9o-$8>^pGnV(mFUk<X$fAea6{s9`InVC)8te%my+2ew$UK8A$0X(+oC2YSO}Y1wi^ch<W=#i"
-            "WP4C1nm"),
-    "TREX_SPRITE_1": (48, 36,
-            "c-pm;Q4+%-2t>ub|D799p&AsLNy$%=c`FF3rAWY{Bm!g+2xLv7tYAiCf$?8ykm2i(e6FB>^H"
-            ")EKpA;|uEBMI>ApZrgYek+fI`0(ZOTdZU4ZCH5B7PP$epopaVE&E-&`(X^Cc>DK;#K16QG2P"
-            "kHrXN>eofXebe_U?3C4XzgzH{-lAtiKcXsAj!^3g#tVa<J7Pmex{Px-#qrp6{{psXMtP?$*<"
-            "~BUrOmzJ|6JU1mdpxurAai$hZ<kbmnCbYi>J9$@l{*EX"),
-    "TREX_SPRITE_2": (48, 36,
-            "c-pO$SrP*w2t>iY|D7YKaU+0L!5?SpA<d#hYM4d|15XPa^i1Zg!;Z!dlV8Fh!<R=sC+L;0^<"
-            "i203Khu8^Oi1GkOnw2Fy{il60lt$am@nRvO@lFfd1%X96Mn9jvWTy&M%tb9SGZjqNk|UWZI_"
-            "KWg2+M_qe?C7(7SyQVi624tZ*iLJgS1gMzy4d%-1>wJP_{y9Bs5l;P2PX1|lCj5;R%lZs^wD"
-            "k_ah-Q%V4DTmg`|MQr75bOC~77W_Q$G|~VnfM1Ggawf"),
-    "PTERA_SPRITE_1": (48, 36,
-            "c-rlfOA>@I2n7?~{qL;9XCNjD>Q**ZS>5m|(At9nSDo%$MMY^-U`;M~l2V6%65%W^DAXjt<G"
-            "Mc@&?dj83|pgMU?uFzKdg_QltGwBw_~ozivaD`53d#l2;4!E8<_bZKsv|JtA%Q6`}juAw&%1"
-            "4&xC=N{bvIV&rWH;^J@jCt<rYbsL{&r6XGcs@?1a1YC^lg-=MRn{_3mOwE;|t1Dg"),
-    "PTERA_SPRITE_2": (48, 36,
-            "c-rlg!4iZp2ty0`|9{@4p@P(D^{|JXF{e&>i3-@-e+XDtyV8X!7PL^w6o#7BX*CU#^J-Mea("
-            "vJ(D-FZflCnJLM6;9)HE8DD;N)yDT^K-E_$9nYX=pNl$rfsz>NOG6&bomIZw^L>Ri>dJXr7P"
-            "_Gv5alG#eh1yIhR}->*{Y)OzDQ`WW_}ZoVnFN0YZltX8?cPmA{5^gPCY8Nd6_U%fi(0}2TPu"
-            "m"),
-    "TRICERATOPS_SPRITE_1": (54, 38,
-            "c-rlhK@P+q2t^D3{&yY)3br~zyPITK7}N4V^uuxd?Y9lDAjTVrUto_YG;;{?Z5sg8OuQP@bL"
-            "mz>V3&);8X~SdSb>|NWuXxX9n>S{6d|q;WTj<TkMDPG{#6QIOW&0!x|KgcOH4|MTs2CZ2)k4"
-            "h22XJ!52!&2%sDpS7jLmp`GxsLsUE?Ep|0$N=UcMnk`7VHZ;z;^N;362d1{!wcYLeAR}Bpn%"
-            "aYpmw)OEyA)N*>KFq4~=Q4A+h*_t3+tn~|c={YcHX5n>sHd%zQIN-0h1hz~o%#Us1qUk"),
-    "TRICERATOPS_SPRITE_2": (54, 38,
-            "c-rlhOA^E&2t<Q@|2vO>s8LkL)hwnLNh*~mpFls)U%w(;K?yfdy1>4okX4~51<GPFQ?)SIQJ"
-            "YvK%7~<>2S{K9I89NBB9CkDz@Vm>-hxvSTKhnyv@=yO`Lq<1PMA`y6n+X(^sat}{KB}D7R#Z"
-            "WVDb@R6KbYVLm1*wBQ|x}g-(<oYQ!)y3o4<XCJdQjMd>{1?C{2mWOjEcwy`GI^j1*rX)Pkcw"
-            "9wFD;e)BI4s}{ATn^?_*l#yR3THQ{ri0=nLH{xLs0T#M4yFAVo+Ih0S9RBj`+}GygN~H_HEE"
-            "-n<GUdr&M5~}"),
-    "BERG1_SPRITE": (48, 33,
-            "c-rlg!4`!e2t;${|Nr?V5`qUkv1#?#RB{JKwCnoES3$Cbx7Jw0D}o|F@YjMH2jBA@E%RpqC4"
-            "&2tfFq|8nZ5F<fG`L2+uiU4tbfnnwbAyxx7(j{nz=xht>Uz{+cCB1Y@_&z_xSUPgP(w_H{^o"
-            "J2j5|2>!0EAwOtfw3D+NMKPQm6VDOgB1oNg?I^t;ISoGj!389wZSj2Wl&!XeUjmq}qrjfmdr"
-            "q%cXO@9OO"),
-    "BERG2_SPRITE": (48, 33,
-            "c-rlf!47~R3`1S}|NpE5rekgz6AvEj3C-&$g=P8m>l32t0S<@=Zzpmr0m`L8kv39=ftP$k6m"
-            "MJ)qhDZ^wi7lMgU&ZN@WyXz?q-%{m@s|iyvStWrNPqft-uc`_>HBQ!*7uAE<-TrQR1`E@pEK"
-            "%lJgdpCZp{yr;C-mOt>M8H+59WwATI<6WpDZ;qu6H;Lv8#L-ff@S^@Dd1DO"),
-    "BERG3_SPRITE": (48, 33,
-            "c-rlf!47~R3`1S}|NpE5rekgz6AvEj3C-&$g=P8m>l32t0S<@=Zzpmr0m`L8kv39=ftP$k6m"
-            "MJ)qhDZ^wi7lMgU&ZN@WyXz?q-%{m@s|iyvStWrNPqft-uc`_>HBQ!*7uAE<-TrQR1`E@pEK"
-            "%lJgdpCZp{yr;C-mOt>M8H+59WwATI<6WpDZ;qu6H;Lv8#L-ff@S^@Dd1DO"),
-    "BERG4_SPRITE": (79, 33,
-            "c-rlixnjdG3_}Cr|Nl8QZ|Yb&bqI%6(eVs|wEX$};y(s8mWjWkgz^L{;^+0zyrMKHhJ^j{+5"
-            "Ut$P%Asmk3XyExOW^Y5)XV~xrH{f(CR!?N#VKTQZju14fn2ysUx6y$gVC1ZpX8cyLHd%OL+f"
-            "`-8M*)KeOd}!f6IK9L(_Hsl@y{b4u3Mm1a3wwl3Oh7+Q4-Va5?R#YHkzTBJI|vF16Q(_^}fY"
-            "A6}mIu%-YAE&omq<QzNn6d~1Cv1kzA}=^rG6UyTJm9dk_JRZ2$;xk0f{yKTJI(=U`9(d)3%B"
-            "9MP2jr_n8Zb{W@>vw7){zbd%=0GC=VrWsNna!pN6zm(%xz=?`v8IawI6IrcOvcbv2KMLRr?m"
-            "i*t}(WO6hDGMB=&a<D4P<|Sp;f)i&N8_u%?XRFB(7Z)G%rb^w0%kP8YM&4$fY+1KPBG7D5j{"
-            "*DFbvUkHP#u?Fs2vB5-eO(dzy&2GkXSxZUI=i;_9+`t64WN5=H<-0V@g6Gk&%}gMhq3`+b^f"
-            "2U%xRj%la<lC9!UA7ZJWB3J+H"),
-    "TANNE_GROSS": (15, 28,
-            "c-nQ5Ne;j;2m`_X|DW52EH-U@K_gEPQX-xZj1y)m6OOk`b=B?&$FZ5}p1LC(=Vq$A>W(mMn_"
-            "b>iyr1^^LlzpBA^+;Pj7rYQ%9`Pyasf*50n`"),
-    "TANNE_KLEIN": (11, 18,
-            "c-n=|!3qE{2m(;c|NrMzPIek~hzAJ?08B!|2%Gs>0s8L5#*w`7s{LWsM6U{S>bQ{J9#`Z5{Q"),
-    "BAUM_GROSS": (19, 26,
-            "c-p<tK@Pwm2t-l%-2cuZSQ25;RXd3bUt)w2*)cQxNX1Me6dp+Ia_o|{NloI9{|S8?ET%{2lI"
-            "X002cZgc#P8g_wxaWOgU@II8ZQCx"),
-    "STRAUCH_GROSS": (19, 12,
-            "c-o!LI}!jO3_?MK``=j;@iVdW&CqNG5UFJpoGjZ8EW5#0Xjql7Z{kC+(VH(A$)nH#Z*c(<"),
-    "STRAUCH_KLEIN": (13, 9,
-            "c-mEp$q@h`5W-l}f6t=hvF4QwNP-GRVd<{pv!17_M=yUj+GODi10co#m;"),
-    "GRAS": (13, 9,
-            "c-m#jK@I>Q3<5#Q{{PPgV+_VQb*UsV1{5%1_Iz~xpN@N{o^V?sH2|C"),
-    "TANNE_GROSS_2X": (30, 56,
-            "c-pm<K@Na02n0*{|DRQwTA&MRh<h`mlZ+Z|O^vB@3zt$RN^pU4mxWlCh(q;&5&n%{Jpysl86"
-            "#K1rYXkilrD&HfzF<wY4i|o(&Am6QVTsU(bY4W825lCFShCe-J!-0)b_Y0+vA#$c&UG*7*4E"
-            "TIGr>vW^^a{l{upk9JoYL&;6KC&)pP@<%9z5W^#Yk*o@q9`|wZkUyK9vQ3am"),
-    "TANNE_KLEIN_2X": (22, 36,
-            "c-p0sITFAi48*Ya|9=j#IebwtY!#Flp@P=NK#Z1FQV<pRK)EkdSs}=Zk}8b&K$!&w3hi|jQ{"
-            "WXBbVG|rL8#CI@)cIF70=WZ*b4Yw6oRQJX@rUo)F+GxAoli(ERY`;l-K@y=CDTQ+dh<i_yE)"
-            "p0|@"),
-    "BAUM_GROSS_2X": (38, 52,
-            "c-rmNK^A}@2n0|V?tka%Woe2sl}l&+9~)&5DPnD;j+r(=<veq`5@|05>!X5=(9OmusQ~SaLA"
-            ";6)tq3$%F=(cOE%j1?QOr*@VHFq^4olkz{lD2)ON@u*E`d_L1OoLLs=fq)4%RrpYv`u~oElF"
-            "q$2av=kYP*_h^0O#?~ynD9|pY"),
-    "STRAUCH_GROSS_2X": (38, 24,
-            "c-qy{K@Pwm2n0af{r{f}Bt}JAxOPuKCL9!z6^<jIBnc>I7rGglpulnx)SGd}8m)ETXtGK<E0"
-            "ME?QZ|0A&{4gYkj^qlgZWQZY+gmea9<*U18Qp{Sh1a}o;|i`Ya?3W=mGC*1Fr"),
-    "STRAUCH_KLEIN_2X": (26, 18,
-            "c-pPdQ4YW$2m{d4-v7=<K%G;5mi3GDC4>NYB%7hI^5}QkVUgZ2<md<8!08U1DlyuxQWEt=s&"
-            "zy`{Xfbpn2A~OYj2c^8ECZT0ul"),
-    "GRAS_2X": (26, 18,
-            "c-nQ(K@I>R2m?TD|Nm!`-4Y6ho|Fj+5ek)<;rRk^k(Ux4Dwxz{0{(LE;c;;)L4Pn;F%hw<y@"
-            "&Ra4(geLY@+>+HXePInx13Hx`4Z2%>{*50r&"),
+CFWIDGET_URL = "https://api.cfwidget.com/ark-survival-ascended/mods/{id}"
+CURSEFORGE_SEARCH = (
+    "https://www.curseforge.com/ark-survival-ascended/search?class=mods&"
+    "page=1&pageSize=20&sortBy=relevancy&search={id}"
+)
+CACHE_TTL = 24 * 60 * 60
+ICON_CACHE_TTL = 7 * 24 * 60 * 60
+MAX_JSON_BYTES = 2 * 1024 * 1024
+MAX_ICON_BYTES = 3 * 1024 * 1024
+
+
+@dataclass(frozen=True)
+class MapInfo:
+    internal: str
+    name: str
+    last_played: bool = False
+    sources: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class BackupInfo:
+    filename: str
+    size: int
+    entry_count: int
+    config_source: str
+    players: tuple[str, ...]
+    maps: tuple[MapInfo, ...]
+    mod_ids: tuple[int, ...]
+    warnings: tuple[str, ...] = ()
+
+
+@dataclass
+class ModInfo:
+    id: int
+    title: str
+    creator: str = ""
+    description: str = ""
+    created_at: str = ""
+    updated_at: str = ""
+    thumbnail: str = ""
+    url: str = ""
+    categories: tuple[str, ...] = ()
+    version: str = ""
+    error: str = ""
+    warning: str = ""
+    from_cache: bool = False
+    offline: bool = False
+    icon_data: bytes | None = field(default=None, repr=False)
+
+
+# Interne ARK-Bezeichnungen auf die ueblichen Anzeigenamen abbilden.
+MAP_NAMES = {
+    "theisland": "The Island",
+    "scorchedearth": "Scorched Earth",
+    "aberration": "Aberration",
+    "extinction": "Extinction",
+    "thecenter": "The Center",
+    "ragnarok": "Ragnarok",
+    "valguero": "Valguero",
+    "genesis": "Genesis",
+    "genesis2": "Genesis: Part 2",
+    "crystal isles": "Crystal Isles",
+    "crystalisles": "Crystal Isles",
+    "fjordur": "Fjordur",
+    "lostcolony": "Lost Colony",
+    "thevolcano": "The Volcano",
 }
 
 
+def map_key(internal: str) -> str:
+    """Vergleichsschluessel ohne World-Partition-/Persistent-Suffix."""
+    base = re.sub(r"_(?:WP|P)$", "", internal.strip(), flags=re.I)
+    return base.casefold()
 
-def _sprite(name):
-    """Gepacktes Sprite entpacken -> Zeilen mit G/D/K/.' (Laufzeitform)."""
-    w, h, blob = _PACKED[name]
-    raw = zlib.decompress(base64.b85decode(blob))
-    return tuple("".join(_SPRITE_CHARS[v] for v in raw[y * w:(y + 1) * w])
-                 for y in range(h))
+
+def map_display_name(internal: str) -> str:
+    base = re.sub(r"_(?:WP|P)$", "", internal.strip(), flags=re.I)
+    known = MAP_NAMES.get(base.casefold())
+    if known:
+        return known
+    base = re.sub(r"(?<=[a-z0-9])(?=[A-Z])", " ", base)
+    base = base.replace("_", " ").replace("-", " ").strip()
+    return base[:1].upper() + base[1:] if base else internal
+
+
+def _decode_ini(raw: bytes) -> str:
+    if raw.startswith((b"\xff\xfe", b"\xfe\xff")):
+        return raw.decode("utf-16")
+    try:
+        return raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return raw.decode("cp1252", "replace")
+
+
+def _config_score(name: str) -> tuple:
+    normalized = name.replace("\\", "/")
+    parts = normalized.split("/")
+    if parts[-1].casefold() != "gameusersettings.ini":
+        return (999, 999, normalized)
+    # Historischen Sicherungsordner und GameUserSettings~...-Dateien ausschliessen.
+    if any("~" in part for part in parts):
+        return (999, 999, normalized)
+    priority = {
+        "config/windows/gameusersettings.ini": 0,
+        "config/linux/gameusersettings.ini": 1,
+        "config/windowsnoeditor/gameusersettings.ini": 2,
+        "config/gameusersettings.ini": 3,
+    }.get(normalized.casefold(), 4)
+    return (priority, len(parts), normalized)
+
+
+def _select_config(infos: Iterable[ZipInfo]) -> ZipInfo | None:
+    candidates = [i for i in infos if _config_score(i.filename)[0] < 999]
+    return min(candidates, key=lambda i: _config_score(i.filename)) if candidates else None
+
+
+def _save_stem(name: str) -> str | None:
+    lower = name.casefold()
+    for suffix in (".ark~new", ".ark_last", ".arkbak", ".ark"):
+        if lower.endswith(suffix):
+            return name[:-len(suffix)]
+    return None
+
+
+def _clean_map_stem(stem: str) -> str:
+    previous = None
+    while stem and stem != previous:
+        previous = stem
+        stem = re.sub(r"_\d{4}$", "", stem)
+        stem = re.sub(
+            r"_\d{2}\.\d{2}\.\d{4}_\d{2}\.\d{2}\.\d{2}$", "", stem)
+    return stem
+
+
+def _map_name_from_path(name: str) -> str | None:
+    normalized = name.replace("\\", "/")
+    parts = PurePosixPath(normalized).parts
+    stem = _save_stem(parts[-1])
+    if not stem:
+        return None
+    if len(parts) >= 3 and parts[0].casefold() == "savedarkslocal":
+        return _clean_map_stem(stem) or parts[1]
+    if len(parts) >= 2 and parts[0].casefold() == "savegames":
+        return _clean_map_stem(stem)
+    return None
+
+
+def _read_fstring(data: bytes, offset: int) -> tuple[str | None, int]:
+    """Eine begrenzte Unreal-FString lesen (UTF-8 oder UTF-16LE)."""
+    if offset < 0 or offset + 4 > len(data):
+        return None, offset
+    length = struct.unpack_from("<i", data, offset)[0]
+    if length == 0:
+        return "", offset + 4
+    if length > 0:
+        if length > 257 or offset + 4 + length > len(data):
+            return None, offset
+        raw = data[offset + 4:offset + 4 + length]
+        if not raw.endswith(b"\0"):
+            return None, offset
+        try:
+            return raw[:-1].decode("utf-8"), offset + 4 + length
+        except UnicodeDecodeError:
+            return None, offset
+    count = -length
+    if count > 128 or offset + 4 + count * 2 > len(data):
+        return None, offset
+    raw = data[offset + 4:offset + 4 + count * 2]
+    if not raw.endswith(b"\0\0"):
+        return None, offset
+    try:
+        return raw[:-2].decode("utf-16le"), offset + 4 + count * 2
+    except UnicodeDecodeError:
+        return None, offset
+
+
+def _plausible_player(value: str | None) -> bool:
+    return bool(
+        value and len(value) <= 64 and value not in {
+            "None", "PlayerName", "StrProperty", "RedpointEOS"
+        }
+        and all(c.isprintable() for c in value)
+        and not value.startswith("/")
+        and not value.endswith("Property")
+    )
+
+
+def player_names_in_bytes(data: bytes) -> set[str]:
+    """PlayerName-StrProperty-Werte aus serialisierten ARK-Daten lesen."""
+    names: set[str] = set()
+    for match in re.finditer(b"PlayerName\x00", data):
+        key_offset = match.start() - 4
+        if key_offset < 0 or key_offset + 4 > len(data):
+            continue
+        if struct.unpack_from("<i", data, key_offset)[0] != 11:
+            continue
+        property_type, position = _read_fstring(data, match.end())
+        if property_type != "StrProperty":
+            continue
+        # Bei ARK stehen zwischen Property-Typ und Wert neun Metadaten-Bytes.
+        # Die weiteren Offsets sind Toleranz fuer aeltere/abweichende Serialisierungen.
+        for skip in (9, 0, 4, 8, 12, 16):
+            value, _end = _read_fstring(data, position + skip)
+            if _plausible_player(value):
+                names.add(value)
+                break
+    return names
+
+
+def player_names_in_stream(stream: BinaryIO) -> set[str]:
+    """Wie player_names_in_bytes, aber mit begrenztem Speicherverbrauch."""
+    names: set[str] = set()
+    tail = b""
+    while True:
+        chunk = stream.read(1024 * 1024)
+        if not chunk:
+            break
+        data = tail + chunk
+        names.update(player_names_in_bytes(data))
+        tail = data[-512:]
+    return names
+
+
+def _current_save_scores(info: ZipInfo, stem: str) -> tuple:
+    parts = PurePosixPath(info.filename.replace("\\", "/")).parts
+    folder = parts[-2].casefold() if len(parts) >= 2 else ""
+    cleaned = _clean_map_stem(stem).casefold()
+    expected = {folder, f"{folder}_wp"}
+    if folder.endswith("_wp"):
+        expected.add(folder[:-3])
+    exact = cleaned in expected
+    modified = cleaned != stem.casefold()
+    # Kanonische Datei vor manuellen Sicherungen; danach ZIP-Datum abwaerts.
+    rank = 0 if exact else 2 if modified else 1
+    date = tuple(-v for v in info.date_time)
+    return rank, date, len(info.filename), info.filename
+
+
+def _player_scan_infos(infos: list[ZipInfo]) -> list[ZipInfo]:
+    groups: dict[tuple, list[tuple[ZipInfo, str]]] = {}
+    selected: list[ZipInfo] = []
+    for info in infos:
+        normalized = info.filename.replace("\\", "/")
+        lower = normalized.casefold()
+        if "~bkp" in lower:
+            continue
+        if lower.endswith((".arkprofile", ".arkprofile~new", ".arktribe")):
+            selected.append(info)
+            continue
+        stem = _save_stem(normalized)
+        if not stem or not lower.endswith((".ark", ".ark_last", ".ark~new")):
+            continue
+        parts = PurePosixPath(normalized).parts
+        if not parts or parts[0].casefold() not in {"savedarkslocal", "savegames"}:
+            continue
+        parent = normalized.rsplit("/", 1)[0]
+        identity = map_key(_clean_map_stem(stem))
+        groups.setdefault((parent, identity), []).append((info, stem))
+    for candidates in groups.values():
+        selected.append(min(candidates,
+                            key=lambda item: _current_save_scores(*item))[0])
+    return selected
+
+
+def read_backup_info(path: str | os.PathLike[str]) -> BackupInfo:
+    """Spieler, Karten und ActiveMods aus einer ZIP lesen, ohne sie zu entpacken."""
+    path = Path(path)
+    warnings: list[str] = []
+    players: dict[str, str] = {}
+    maps: dict[str, dict] = {}
+    mod_ids: list[int] = []
+    config_source = ""
+
+    def add_player(name: str) -> None:
+        if _plausible_player(name):
+            players.setdefault(name.casefold(), name)
+
+    def add_map(internal: str, source: str, last: bool = False) -> None:
+        if not internal:
+            return
+        key = map_key(internal)
+        record = maps.setdefault(key, {
+            "internal": internal, "sources": set(), "last": False,
+        })
+        record["sources"].add(source)
+        record["last"] = record["last"] or last
+        if last:
+            record["internal"] = internal
+
+    with ZipFile(path) as archive:
+        infos = archive.infolist()
+        config = _select_config(infos)
+        if config is None:
+            warnings.append("Keine aktuelle GameUserSettings.ini gefunden.")
+        else:
+            config_source = config.filename
+            if config.file_size > MAX_JSON_BYTES:
+                warnings.append("GameUserSettings.ini ist zu gross zum Lesen.")
+            else:
+                text = _decode_ini(archive.read(config))
+                for line in text.splitlines():
+                    if re.match(r"^\s*ActiveMods\s*=", line, re.I):
+                        value = line.split("=", 1)[1]
+                        for mod_id in re.findall(r"\d+", value):
+                            number = int(mod_id)
+                            if number not in mod_ids:
+                                mod_ids.append(number)
+                    elif re.match(r"^\s*PlayedMaps\s*=", line, re.I):
+                        add_map(line.split("=", 1)[1].strip(), "PlayedMaps")
+                    elif re.match(r"^\s*Last(?:Hosted)?MapPlayed\s*=", line, re.I):
+                        add_map(line.split("=", 1)[1].strip(), "zuletzt", True)
+                    elif re.match(r"^\s*agreedToTerms\s*=", line, re.I):
+                        for name in re.findall(r'\("([^"]+)",\s*\d{4}\.', line):
+                            add_player(name)
+
+        for info in infos:
+            internal = _map_name_from_path(info.filename)
+            if internal:
+                add_map(internal, "Spielstand")
+
+        for info in _player_scan_infos(infos):
+            try:
+                with archive.open(info) as stream:
+                    for name in player_names_in_stream(stream):
+                        add_player(name)
+            except (OSError, RuntimeError, BadZipFile, NotImplementedError) as exc:
+                warnings.append(f"Spielerprofil nicht lesbar: {info.filename} ({exc})")
+
+    if not players:
+        warnings.append("Keine Spielernamen gefunden.")
+    if not maps:
+        warnings.append("Keine ARK-Karten gefunden.")
+    if not mod_ids:
+        warnings.append("Keine ActiveMods gefunden.")
+
+    map_infos = tuple(sorted(
+        (MapInfo(
+            internal=record["internal"],
+            name=map_display_name(record["internal"]),
+            last_played=record["last"],
+            sources=tuple(sorted(record["sources"])),
+        ) for record in maps.values()),
+        key=lambda item: (item.name.casefold(), item.internal.casefold()),
+    ))
+    return BackupInfo(
+        filename=path.name,
+        size=path.stat().st_size,
+        entry_count=len(infos),
+        config_source=config_source,
+        players=tuple(sorted(players.values(), key=str.casefold)),
+        maps=map_infos,
+        mod_ids=tuple(mod_ids),
+        warnings=tuple(warnings),
+    )
+
+
+class _TextExtractor(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.parts: list[str] = []
+        self.hidden = 0
+
+    def handle_starttag(self, tag, attrs):
+        if tag in {"script", "style"}:
+            self.hidden += 1
+        elif not self.hidden and tag in {"p", "br", "li", "h1", "h2", "h3", "div"}:
+            self.parts.append(" ")
+
+    def handle_endtag(self, tag):
+        if tag in {"script", "style"} and self.hidden:
+            self.hidden -= 1
+        elif not self.hidden and tag in {"p", "li", "h1", "h2", "h3", "div"}:
+            self.parts.append(" ")
+
+    def handle_data(self, data):
+        if not self.hidden:
+            self.parts.append(data)
+
+
+def html_to_text(value: str, limit: int = 600) -> str:
+    parser = _TextExtractor()
+    parser.feed(value or "")
+    text = re.sub(r"\s+", " ", " ".join(parser.parts)).strip()
+    return text if len(text) <= limit else text[:limit - 1].rstrip() + "…"
+
+
+def format_date(value: str) -> str:
+    value = value or ""
+    if not value:
+        return "unbekannt"
+    try:
+        return datetime.datetime.fromisoformat(value.replace("Z", "+00:00")).strftime("%d.%m.%Y")
+    except (ValueError, AttributeError):
+        return value[:10]
+
+
+def normalize_mod(mod_id: int, raw: dict) -> ModInfo:
+    files = raw.get("files") or []
+    updated = max((f.get("uploaded_at", "") for f in files), default="")
+    download = raw.get("download") or {}
+    updated = updated or download.get("uploaded_at", "") or raw.get("updated_at", "")
+    members = raw.get("members") or raw.get("authors") or []
+    creators = [m.get("username") or m.get("name") for m in members
+                if isinstance(m, dict)]
+    creators = [name for name in creators if name]
+    urls = raw.get("urls") or {}
+    description = raw.get("summary") or html_to_text(raw.get("description", ""))
+    return ModInfo(
+        id=mod_id,
+        title=raw.get("title") or raw.get("name") or f"Mod {mod_id}",
+        creator=", ".join(creators),
+        description=html_to_text(description),
+        created_at=raw.get("created_at", ""),
+        updated_at=updated,
+        thumbnail=raw.get("thumbnail") or (raw.get("logo") or {}).get("thumbnailUrl", ""),
+        url=(urls.get("curseforge") or urls.get("project") or
+             CURSEFORGE_SEARCH.format(id=mod_id)),
+        categories=tuple(raw.get("categories") or ()),
+        version=str(download.get("version") or ""),
+    )
+
+
+class RequestGate:
+    """Einfacher gemeinsamer Mindestabstand fuer öffentliche API-Aufrufe."""
+
+    def __init__(self, interval: float = 0.4):
+        self.interval = interval
+        self._next = 0.0
+        self._lock = threading.Lock()
+
+    def wait(self) -> None:
+        with self._lock:
+            now = time.monotonic()
+            delay = max(0.0, self._next - now)
+            self._next = max(now, self._next) + self.interval
+        if delay:
+            time.sleep(delay)
+
+
+class _RetryLater(ValueError):
+    pass
+
+
+def _request(url: str, timeout: float, opener, gate: RequestGate | None,
+             limit: int = MAX_JSON_BYTES) -> bytes:
+    if gate:
+        gate.wait()
+    request = urllib.request.Request(
+        url, headers={"User-Agent": "ARK-CCM/1.0 Backup-Info",
+                      "Accept": "application/json, image/*;q=0.9, */*;q=0.1"})
+    with opener(request, timeout=timeout) as response:
+        status = (getattr(response, "status", None) or
+                  (response.getcode() if hasattr(response, "getcode") else 200) or 200)
+        data = response.read(limit + 1)
+        if status == 202:
+            raise _RetryLater("Projekt wird noch von CFWidget verarbeitet")
+        return data
+
+
+def _cache_file(cache_dir: str | os.PathLike[str] | None, mod_id: int,
+                suffix: str) -> Path | None:
+    return Path(cache_dir) / f"{mod_id}{suffix}" if cache_dir else None
+
+
+def _read_mod_cache(path: Path | None) -> ModInfo | None:
+    if not path or not path.is_file():
+        return None
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+        fields = {key: value for key, value in raw.items()
+                  if key in ModInfo.__dataclass_fields__}
+        fields["categories"] = tuple(fields.get("categories", ()))
+        fields["icon_data"] = None
+        fields["from_cache"] = True
+        fields["offline"] = False
+        return ModInfo(**fields)
+    except (OSError, ValueError, TypeError):
+        return None
+
+
+def _write_mod_cache(path: Path | None, info: ModInfo) -> None:
+    if not path:
+        return
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        raw = asdict(info)
+        raw.pop("icon_data", None)
+        raw["from_cache"] = False
+        temporary = path.with_suffix(path.suffix + ".tmp")
+        temporary.write_text(json.dumps(raw, ensure_ascii=False), encoding="utf-8")
+        os.replace(temporary, path)
+    except OSError:
+        pass
+
+
+def fetch_mod_info(mod_id: int, cache_dir=None, *, force: bool = False,
+                   timeout: float = 15.0, opener=None,
+                   gate: RequestGate | None = None) -> ModInfo:
+    """Mod-Metadaten mit 24-h-Cache und Offline-Fallback laden."""
+    opener = opener or urllib.request.urlopen
+    cache = _cache_file(cache_dir, mod_id, ".json")
+    cached = _read_mod_cache(cache)
+    if cached and not force:
+        try:
+            if time.time() - cache.stat().st_mtime < CACHE_TTL:
+                return cached
+        except OSError:
+            pass
+
+    error = ""
+    try:
+        raw = None
+        for attempt in range(2):
+            try:
+                data = _request(CFWIDGET_URL.format(id=mod_id), timeout, opener, gate)
+            except _RetryLater:
+                if attempt == 0:
+                    time.sleep(2)
+                    continue
+                raise ValueError("Mod ist bei CFWidget noch in Verarbeitung (HTTP 202)")
+            if len(data) > MAX_JSON_BYTES:
+                raise ValueError("Antwort zu gross")
+            raw = json.loads(data)
+            break
+        info = normalize_mod(mod_id, raw)
+        _write_mod_cache(cache, info)
+        return info
+    except (OSError, ValueError, TypeError, urllib.error.URLError) as exc:
+        error = str(exc)
+
+    if cached:
+        cached.offline = True
+        cached.warning = f"Offline; Cache verwendet. {error}".strip()
+        return cached
+    return ModInfo(
+        id=mod_id, title=f"Mod {mod_id}", error=error or "Unbekannter Fehler",
+        url=CURSEFORGE_SEARCH.format(id=mod_id),
+    )
+
+
+def fetch_mod_icon(info: ModInfo, cache_dir=None, *, timeout: float = 15.0,
+                   opener=None) -> bytes | None:
+    """PNG/GIF-Icon laden und sieben Tage cachen; andere Formate auslassen."""
+    if (not info.thumbnail or
+            urllib.parse.urlparse(info.thumbnail).scheme not in {"http", "https"}):
+        return None
+    opener = opener or urllib.request.urlopen
+    cache = _cache_file(cache_dir, info.id, ".icon")
+    cached_icon = None
+    if cache and cache.is_file():
+        try:
+            cached_icon = cache.read_bytes()
+            if (info.offline or
+                    time.time() - cache.stat().st_mtime < ICON_CACHE_TTL):
+                return cached_icon
+        except OSError:
+            cached_icon = None
+    try:
+        data = _request(info.thumbnail, timeout, opener, None, MAX_ICON_BYTES)
+        if len(data) > MAX_ICON_BYTES:
+            return None
+        if not (data.startswith(b"\x89PNG\r\n\x1a\n") or
+                data.startswith((b"GIF87a", b"GIF89a"))):
+            return None
+        if cache:
+            try:
+                cache.parent.mkdir(parents=True, exist_ok=True)
+                cache.write_bytes(data)
+            except OSError:
+                pass
+        return data
+    except (OSError, ValueError, urllib.error.URLError):
+        return cached_icon
+
+# ---------------------------------------------------------
+# Backup-Info-Dialog (ehemals backup_info_ui.py, in ccm.py integriert).
+# Nicht modales Tk-Popup; Worker-Threads greifen niemals auf Tk zu.
+# Farben/FONT identisch zum Theme oben.
+# ---------------------------------------------------------
+LINK = "#8fc7ff"
+FONT = "Segoe UI" if os.name == "nt" else "DejaVu Sans"
+
+class BackupInfoDialog:
+    """Nicht modales Popup; Worker threads greifen niemals auf Tk zu."""
+
+    def __init__(self, parent, path, cache_dir=None):
+        self.parent = parent
+        self.path = Path(path)
+        self.cache_dir = cache_dir
+        self.events = queue.Queue()
+        self.rows = {}
+        self.images = {}
+        self.completed = 0
+        self.total = 0
+        self.closed = False
+
+        self.win = tk.Toplevel(parent)
+        self.win.title(f"Backup-Info – {self.path.name}")
+        self.win.geometry("960x720")
+        self.win.minsize(720, 520)
+        self.win.configure(bg=BG)
+        self.win.transient(parent)
+        self.win.protocol("WM_DELETE_WINDOW", self.close)
+
+        header = tk.Frame(self.win, bg=BG)
+        header.pack(fill="x", padx=16, pady=(14, 6))
+        tk.Label(header, text=self.path.name, bg=BG, fg=TEXT,
+                 font=(FONT, 12, "bold"), anchor="w", wraplength=900).pack(fill="x")
+        self.status = tk.Label(header, text="ZIP wird gelesen …", bg=BG, fg=MUTED,
+                               anchor="w")
+        self.status.pack(fill="x", pady=(4, 0))
+
+        style = ttk.Style(self.win)
+        style.configure("BackupInfo.TNotebook", background=BG, borderwidth=0,
+                        bordercolor=BORDER, lightcolor=BG, darkcolor=BG)
+        style.configure("BackupInfo.TNotebook.Tab", background=PANEL2,
+                        foreground=TEXT, bordercolor=BORDER,
+                        lightcolor=BORDER, darkcolor=BORDER,
+                        font=(FONT, 10, "bold"), padding=(18, 8))
+        style.map("BackupInfo.TNotebook.Tab",
+                  background=[("selected", ACCENT), ("active", ACCENT_HOV)],
+                  foreground=[("selected", ON_ACCENT), ("active", ON_ACCENT)],
+                  bordercolor=[("selected", ACCENT), ("active", ACCENT_HOV)])
+        self.notebook = ttk.Notebook(self.win, style="BackupInfo.TNotebook")
+        self.notebook.pack(fill="both", expand=True, padx=16, pady=8)
+        self.overview = tk.Frame(self.notebook, bg=BG)
+        self.mods = tk.Frame(self.notebook, bg=BG)
+        self.notebook.add(self.overview, text="Übersicht")
+        self.notebook.add(self.mods, text="Mods")
+
+        self.text = tk.Text(self.overview, bg=PANEL, fg=TEXT, wrap="word",
+                            relief="flat", padx=16, pady=16,
+                            insertbackground=TEXT, font=(FONT, 10))
+        scroll = ttk.Scrollbar(self.overview, command=self.text.yview)
+        self.text.configure(yscrollcommand=scroll.set)
+        self.text.pack(side="left", fill="both", expand=True)
+        scroll.pack(side="right", fill="y")
+        self.text.tag_configure("heading", foreground=ACCENT,
+                                font=(FONT, 11, "bold"), spacing1=12, spacing3=4)
+        self.text.tag_configure("muted", foreground=MUTED)
+        self.text.tag_configure("warning", foreground=AMBER)
+        self.text.tag_configure("last", foreground=ACCENT, font=(FONT, 10, "bold"))
+
+        self.mod_status = tk.Label(self.mods, text="Noch keine Mod-Liste geladen.",
+                                   bg=BG, fg=MUTED, anchor="w")
+        self.mod_status.pack(fill="x", padx=4, pady=(4, 6))
+        self.canvas = tk.Canvas(self.mods, bg=BG, highlightthickness=0)
+        bar = ttk.Scrollbar(self.mods, orient="vertical", command=self.canvas.yview)
+        self.canvas.configure(yscrollcommand=bar.set)
+        self.canvas.pack(side="left", fill="both", expand=True)
+        bar.pack(side="right", fill="y")
+        self.mod_frame = tk.Frame(self.canvas, bg=BG)
+        self.canvas_window = self.canvas.create_window(
+            (0, 0), window=self.mod_frame, anchor="nw")
+        self.mod_frame.bind("<Configure>", self._update_scrollregion)
+        self.canvas.bind("<Configure>", self._update_canvas_width)
+        self.win.bind("<MouseWheel>", self._mousewheel)
+        self.win.bind("<Button-4>", self._mousewheel)
+        self.win.bind("<Button-5>", self._mousewheel)
+
+        footer = tk.Frame(self.win, bg=BG)
+        footer.pack(fill="x", padx=16, pady=(4, 12))
+        tk.Label(footer, bg=BG, fg=MUTED, anchor="w",
+                 text="Nur Mod-IDs werden online abgefragt; ZIP-Inhalte bleiben lokal. "
+                      "Metadaten:").pack(side="left")
+        link = tk.Label(footer, text="CFWidget / CurseForge", bg=BG, fg=LINK,
+                        cursor="hand2")
+        link.pack(side="left", padx=(4, 0))
+        link.bind("<Button-1>", lambda _event: self._open_url("https://cfwidget.com/"))
+
+        self.win.after(100, self._poll)
+        threading.Thread(target=self._load, daemon=True).start()
+
+    def _update_scrollregion(self, _event=None):
+        self.canvas.configure(scrollregion=self.canvas.bbox("all"))
+
+    def _update_canvas_width(self, event):
+        self.canvas.itemconfigure(self.canvas_window, width=event.width)
+        wrap = max(200, event.width - 150)
+        for row in self.rows.values():
+            for key in ("meta", "description", "dates"):
+                row[key].config(wraplength=wrap)
+
+    def _mousewheel(self, event):
+        if getattr(event, "num", None) == 4:
+            direction = -1
+        elif getattr(event, "num", None) == 5:
+            direction = 1
+        else:
+            direction = -1 if event.delta > 0 else 1
+        self.canvas.yview_scroll(direction, "units")
+        return "break"
+
+    @staticmethod
+    def _open_url(url):
+        if urllib.parse.urlparse(url).scheme in {"http", "https"}:
+            webbrowser.open_new_tab(url)
+
+    def _load(self):
+        try:
+            info = read_backup_info(self.path)
+        except Exception as exc:
+            self.events.put(("error", str(exc)))
+            return
+        self.events.put(("local", info))
+        gate = RequestGate(0.4)
+
+        def load_mod(mod_id):
+            mod = fetch_mod_info(mod_id, self.cache_dir, gate=gate)
+            mod.icon_data = fetch_mod_icon(mod, self.cache_dir)
+            return mod
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            futures = {pool.submit(load_mod, mod_id): mod_id
+                       for mod_id in info.mod_ids}
+            for future in as_completed(futures):
+                mod_id = futures[future]
+                try:
+                    mod = future.result()
+                except Exception as exc:
+                    mod = ModInfo(
+                        id=mod_id, title=f"Mod {mod_id}", error=str(exc),
+                        url=CURSEFORGE_SEARCH.format(id=mod_id))
+                self.events.put(("mod", mod))
+        self.events.put(("done", None))
+
+    def _poll(self):
+        if self.closed:
+            return
+        try:
+            while True:
+                kind, payload = self.events.get_nowait()
+                if kind == "local":
+                    self._show_local(payload)
+                elif kind == "mod":
+                    self._show_mod(payload)
+                    self.completed += 1
+                    self.mod_status.config(
+                        text=f"{self.completed}/{self.total} Mods geladen")
+                elif kind == "done":
+                    self.mod_status.config(
+                        text=(f"{self.completed}/{self.total} Mods geladen – fertig"
+                              if self.total else "Keine ActiveMods gefunden."))
+                elif kind == "error":
+                    self.status.config(text=f"Fehler: {payload}", fg=DANGER)
+                    self._show_error(payload)
+        except queue.Empty:
+            pass
+        if not self.closed:
+            self.win.after(100, self._poll)
+
+    def _show_error(self, message):
+        self.text.configure(state="normal")
+        self.text.delete("1.0", "end")
+        self.text.insert("end", "Die Backup-Vorschau konnte nicht gelesen werden.\n\n",
+                         "heading")
+        self.text.insert("end", message, "warning")
+        self.text.configure(state="disabled")
+        self.mod_status.config(text="Keine Daten verfügbar.", fg=DANGER)
+
+    def _show_local(self, info: BackupInfo):
+        self.total = len(info.mod_ids)
+        self.status.config(text=f"{info.entry_count} ZIP-Einträge · "
+                                f"{info.size / 1024 / 1024:.1f} MiB · "
+                                f"{self.total} ActiveMods")
+        self.notebook.tab(self.mods, text=f"Mods ({self.total})")
+        self.text.configure(state="normal")
+        self.text.delete("1.0", "end")
+        self.text.insert("end", "ZIP-DATEI\n", "heading")
+        self.text.insert("end", f"{info.filename}\n{info.size} Bytes · "
+                                f"{info.entry_count} Einträge\n")
+        self.text.insert("end", f"Config: {info.config_source or 'nicht gefunden'}\n",
+                         "muted")
+
+        self.text.insert("end", "\nSPIELER\n", "heading")
+        self.text.insert("end", ", ".join(info.players) or "Keine Namen gefunden.")
+        self.text.insert("end", "\n\nKARTEN\n", "heading")
+        if info.maps:
+            for card in info.maps:
+                self.text.insert("end", f"• {card.name}  [{card.internal}]")
+                if card.last_played:
+                    self.text.insert("end", "  – zuletzt gespielt", "last")
+                self.text.insert("end", "\n")
+        else:
+            self.text.insert("end", "Keine Karten gefunden.")
+        if info.warnings:
+            self.text.insert("end", "\nHINWEISE\n", "heading")
+            for warning in info.warnings:
+                self.text.insert("end", f"• {warning}\n", "warning")
+        self.text.configure(state="disabled")
+        self._build_mod_rows(info.mod_ids)
+
+    def _build_mod_rows(self, mod_ids):
+        for child in self.mod_frame.winfo_children():
+            child.destroy()
+        self.rows.clear()
+        for mod_id in mod_ids:
+            row = tk.Frame(self.mod_frame, bg=PANEL, padx=12, pady=10)
+            row.pack(fill="x", pady=3)
+            icon = tk.Label(row, text="…", width=7, bg=PANEL, fg=MUTED)
+            icon.grid(row=0, column=0, rowspan=4, sticky="n", padx=(0, 12))
+            title = tk.Label(row, text=f"Mod {mod_id}", bg=PANEL, fg=TEXT,
+                             font=(FONT, 11, "bold"), anchor="w", cursor="hand2")
+            title.grid(row=0, column=1, sticky="we")
+            meta = tk.Label(row, text="Metadaten werden geladen …", bg=PANEL,
+                            fg=MUTED, anchor="w", wraplength=800, justify="left")
+            meta.grid(row=1, column=1, sticky="we", pady=(3, 0))
+            description = tk.Label(row, text="", bg=PANEL, fg=TEXT, anchor="w",
+                                   wraplength=800, justify="left")
+            description.grid(row=2, column=1, sticky="we", pady=(5, 0))
+            dates = tk.Label(row, text=f"ID: {mod_id}", bg=PANEL, fg=MUTED,
+                             anchor="w", wraplength=800, justify="left")
+            dates.grid(row=3, column=1, sticky="we", pady=(5, 0))
+            row.columnconfigure(1, weight=1)
+            self.rows[mod_id] = {
+                "icon": icon, "title": title, "meta": meta,
+                "description": description, "dates": dates,
+            }
+        self.mod_status.config(text=f"0/{len(mod_ids)} Mods geladen")
+        self._update_scrollregion()
+
+    def _show_mod(self, info: ModInfo):
+        row = self.rows.get(info.id)
+        if not row:
+            return
+        url = info.url or CURSEFORGE_SEARCH.format(id=info.id)
+        row["title"].config(text=info.title, fg=DANGER if info.error else TEXT)
+        row["title"].bind("<Button-1>",
+                          lambda _event, target=url: self._open_url(target))
+        if info.error:
+            row["meta"].config(text=info.error, fg=DANGER)
+        else:
+            details = []
+            if info.creator:
+                details.append(f"von {info.creator}")
+            if info.categories:
+                details.append(", ".join(info.categories))
+            if info.warning:
+                details.append(info.warning)
+            row["meta"].config(text="  ·  ".join(details) or "Keine Details verfügbar",
+                               fg=AMBER if info.warning else MUTED)
+        row["description"].config(
+            text=info.description or "Keine Beschreibung verfügbar.")
+        version = f"  ·  Version {info.version}" if info.version else ""
+        row["dates"].config(
+            text=(f"Erstellt: {format_date(info.created_at)}  ·  "
+                  f"Letztes Update: {format_date(info.updated_at)}"
+                  f"{version}  ·  ID: {info.id}"))
+        if info.icon_data:
+            try:
+                original = tk.PhotoImage(data=info.icon_data)
+                factor = max(1, math.ceil(max(original.width(), original.height()) / 64))
+                image = (original.subsample(factor, factor) if factor > 1 else original)
+                # Bei Bildern interpretiert Tk width als Pixel, bei Text als Zeichen.
+                row["icon"].config(image=image, text="", width=64)
+                self.images[info.id] = (original, image)
+            except tk.TclError:
+                row["icon"].config(text="—", image="", width=7)
+        else:
+            row["icon"].config(text="—", image="", width=7)
+        self._update_scrollregion()
+
+    def close(self):
+        self.closed = True
+        self.win.destroy()
+
+
+_current_dialog = None
+
+
+def show_backup_info(parent, selected: str, saves_dir, cache_dir=None):
+    """Auswahl validieren und genau ein Vorschau-Popup oeffnen."""
+    global _current_dialog
+    if not selected:
+        messagebox.showerror("Backup-Info", "Bitte zuerst eine Sicherung auswählen.")
+        return None
+    filename = selected if selected.casefold().endswith(".zip") else f"{selected}.zip"
+    if Path(filename).name != filename:
+        messagebox.showerror("Backup-Info", "Ungültiger Sicherungsname.")
+        return None
+    base = Path(saves_dir).resolve()
+    path = (base / filename).resolve()
+    if path.parent != base or not path.is_file():
+        messagebox.showerror("Backup-Info", f"Sicherung nicht gefunden:\n{path}")
+        return None
+    if _current_dialog is not None and not _current_dialog.closed:
+        if _current_dialog.path == path:
+            _current_dialog.win.lift()
+            _current_dialog.win.focus_set()
+            return _current_dialog
+        _current_dialog.close()
+    _current_dialog = BackupInfoDialog(parent, path, cache_dir)
+    return _current_dialog
 
 
 # ---------------------------------------------------------
-# Dino-Sprites fuer die Kopfzeilen-Animation, je zwei Phasen (48 x 36,
-# Triceratops 54 x 38), Vorlagen: tmp/sprites_png/
+# Animierter Dinosaurier (läuft langsam im Header hin und her)
+# ---------------------------------------------------------
+# ---------------------------------------------------------
+# Sprite-Daten: 3 Bit je Pixel, Index 0 = transparent, 1..7 = RGB-Palette.
+# Zeilen werden MSB-first gepackt und auf Byte-Grenzen aufgefuellt;
+# danach zlib + Base85. Die Palette ist ein Hexstring aus je 6 Zeichen
+# pro Farbe (RRGGBB), beginnend mit Index 1. Gemeinsame Vorlagen:
+#   python3 tools/sprites.py export          # PNGs zum Bearbeiten
+#   python3 tools/sprites.py import <png> --apply
+# RGB-Vorlagen werden beim Import direkt auf hoechstens sieben Shape-
+# Farben reduziert; ein ASCII-Zwischenformat ist nicht mehr noetig.
+# ---------------------------------------------------------
+_PACKED = {
+    "BRONTO_SPRITE_1": (48, 48, "92529c00000062356938183d894c920d050e9d5da7",
+            "c-muN7+~P3GRXl&K&W@y?G9uC#wB~^|Ia`c;k8%)omqh_qWMz&tEVZ7$Vt_uXd*Awwxf#Z{C"
+            "xfiRfKhR?j}?b1|iR++^wi?<|>Nmzz{irDiSm)2i0E;{*$WFMJA)GIX_zkRfH+!rV#@{k?Uw"
+            "8EK4SRLKQJonf#17cN>x;O;skvM0vlNnSdfPDJW;+79?GhvOyv@8jwu(&AsHEcT)gi`y@}5*"
+            "_kTW)lfvHOR7w|a{yh$A0CfqE`fBFO!Cx4gby$+cy5{GX}SO^BDl%(|NrwU^Z(oIfu)5c-`s"
+            "7tmt4D@^Bv}-q#B^MC0iy%-TMF+xs<@PWUHEUP!v=o87ktCecA&elK=bc1E&95<s3NW^B^K="
+            "cY+d_a*wJxFl^3O0E+-!qre0-9O!;e6*7}I04!5`%>"),
+    "BRONTO_SPRITE_2": (48, 48, "91529b0000003e18436235699c5ca6894c920f0810",
+            "c-muNpeJDRRGEY-!v6o;od?JQd^?xj&V7L_qP|e&k|(kVqpzpg8Bbkgku1+^YdqH?i#U0%)j"
+            "<`>@-%Wn6{++zyM!Xbz^-;%$a5o#3nzI`-qwTaXrIZ_4yYo2kEPIjS}=JLn#h#NUT7jEbCu9"
+            "SW6F$Ms3IaN+b*DqEWs3cfhHoSatBp}@ubS^9nAm#BZ8Xoqsrv@v3rYa6_7<{=RPXVb3xKIc"
+            "?(b^Kdk{K@=Rq?-lU|G$!<RowomfhHg}`Sv-`**Dl;Cc+<E*KMdYc<B+s2&AR@v?fFg6Zv`q"
+            "3;dwBpF8bFarejxGN7H|<@1gYH4-SRjYqV4}F&q==9)GSr{f3AV}h11Hnd+DF8>n3@!>UKcf"
+            "=;b?ii^$e*w_h+mJqr`*+`?@7?Y0Ml%tZyLNbMGutsoJhDM!E}-kv}aVB+&&U?>8I0As~3PZ"
+            "jo;D*J&Vo+_XaU<8p&U<3pW#H4rt^SG0n"),
+    "TREX_SPRITE_1": (48, 36, "e626101e060560110ab82118a11c13d82412e6321c",
+            "c-muNpdL_ZK;<_u{*^)zU>EXR=8Ynv<aumWNdl^f%A^z>WD#YP3zIxABAc!CdcCmOjx9(cs&"
+            "h)`yg43q0U^T5sWR=P+NCTcMQgWR`)HM{n}HCS<f$NMESzbofNUT0k(r#+!chEDF5$Uh#sy>"
+            "%Zy}$S<H<+@OlgmN)FOEu5F)asMxJJeQhN|0b92=^jf9sOB1D8d8BU&=yzr6%!W;(%xspkKJ"
+            "FcKOX~|^GV;%>Pty7sCygWGoMP$wdzsZY`wN)Iuz-Z-z<Rk`{SF;&d7Iq?u@Jx<PU=T4<L5K"
+            "v*yPCnk<cSCqp_U`79Z;fej+)vn)VQ7mj5bQr4gk|hOg8"),
+    "TREX_SPRITE_2": (48, 36, "e5260f0200016e130ec0281c9e1b0ff32811300906",
+            "c-muNAQz}Kpb0SEx`e{#KOlD^3q{1Z{+s${2V^ZVg;u|ptUwX*RC$zm7Fi^iQ(buDq$NlqX1"
+            "CYOO=&lqfDqD-Eq(Ds?Pe50gstp$zM<;j)gEvWmbcsPeKZn|S*rjSn&hdl&S28Rt6z})B64F"
+            "U=Q{5TNFwZ0W_T9NtU&gPzmQMMvByXPOjSufYL+|?5F%6026-ADUOWdO@^GbEp^;F^MTAf8z"
+            "h!uKWwP4D1#lsI4+h&clY80?5GDh0y0DMR6_l|2G561<*$0qCo;+($mqiibk89u)Msc>h-v!"
+            "3leq<4*S2q~S3z3}7AoJ`71H(Gq0)$9-956IQjZ6@lDz<|x@<fCr)BAN8=|P2r)C2%bnq7$"),
+    "PTERA_SPRITE_1": (48, 36, "02080c0a304627a2dc30afea258cbc114b6e1475b6",
+            "c-muN7_@*>Ws(CjpM`ntw%dWoA{KA&|Np)TNr3Uv&j0_vqKMqw_4}`C2eK}&|95ZdAe+pT`~"
+            "REwCpb6Ar9t@ry{;b<U;@I@9S!sUOxmXc<$J1{^B$QhoiWK1D!@E<>#^Rl>(Y7K<5VEJq*W%"
+            "FXBT<gF7i~~b_r}3%Or14m6^KAx!djlSx}8ClU$g#Omchbsj7?QAimp?S|=JduV_H{Lgj7NT"
+            "?Vf51Y}pwj$XhJ_6XT$qRW#QSQ?N;7*!@Q3<&@L<tj)C"),
+    "PTERA_SPRITE_2": (48, 36, "02070a227ca6279bd2144c6b09314c30b2ed1574ad",
+            "c-muN80x?QmCL9yYo!7bUqNV+=XO;j5tc0b|NnnyASq#;Tz~uDO_(`Mo+=DlfB!$3b_*sy<+"
+            "cm6{J+z=TVM(db%j)>&Mujp3RNJf(ruCKyXW5d+|8aE9w3pk+ivcZJG*?_ZL`mwDqEHSMV3t"
+            "R&fVrRQ#dns>Xr#Ary3X-ggjL}brl#mRc_6ie}Q4`C9qMGASNcYIXQ@$pn8o7E;|eX0P_Agl"
+            "K"),
+    "TRICERATOPS_SPRITE_1": (54, 38, "8fc41f0000005b8b18374b1184b81f9dd22d0d1204",
+            "c-muN80o+hix~S{EP}%8zcgS9n(n|5RK2UVqsdcc0*avCN3|U-lROnr1j|>N?)-T>cl{rPkd"
+            "UL1r|I&QDwBLKBGfLAy~%01yi;Y{P1AiaF;4A%m(Hy#JI%J;U7ijT)LePvJm=c)ou=DvFPZZ"
+            "LCfKPm$#Y|nXYRJ!C6i~tRRXP88|1m|+U;fAeIGysInLdfR5J0Br^>9mYTG>vph{=wOpgC7<"
+            "f$?_a@!`)^HA>!#Z0<XHOUiba>*pmoeQ8!ng3s2@^;(p+>J}-Zd1DgcfaV7lR$-vDlb)*Oh*"
+            "Kr%Ku-UDm&Ho|0<dD03rA@o`JzqZK+hiZJ1LTL~d6C1+8x_yCwg7D@>{QBz+|?X~n>);sFai"
+            "po5?!%Onqq(*^)6z;$B"),
+    "TRICERATOPS_SPRITE_2": (54, 38, "8ec31e0000005f901b86b91e0c100439510e9acd2e",
+            "c-muN7&(B+6N{kURV;#=D?=~^H}>wr5M!KaxQoeCWde$rR;8L1>$ck&D1ynHx?5JNO!D<W5@"
+            "fdX)X%x8GReDA0Vc#UA>@;1zw%F&lZu~i!31?Doqv8(Kf+UG+Z~l}4NwEqzSirW$=C2S+;+Q"
+            "V#tW#RljmEYV323;w%Y}hzd{9#JPmjFloxsCZo8c`soDV|Xy>W^DH$j@$?bN*u_p&0f)<`Cl"
+            "j5q2JXL1gZaMbwC)D=;Pi92<Px4fmEU9vw({KSq>9*tlUL64mD)vcos$765ofMrrtz}aE|Nk"
+            "fZggn)1pibpfnfBqNbndo?Dw9%FrZ>QR#j0`zsDFOTq|zPpUclq1<<1KR)<l(=xu=Cv;es`H"
+            "H5gdqpUhZSYM0^w6TARa$+G#$w9Oe&|7XAi!&YZ7u&mv7YtjnFd8IJ@;0OZR#pD4b6-Y=i0E"
+            "xAOoB"),
+    "BERG1_SPRITE": (48, 33, "00d26a0084631c1c1c",
+            "c-qa-p$@_@5C&jK6BHO6mRu8-p!N(1uA2c22?jBN;T^EppM_+0A!ssz#_kOuybO0^gD?b^rJ"
+            "4Bp_j<iX<3GOEwJv^8gC=<SOWNS!r$on^82Xk&ZZ}oU^IZiAol5B-SZ@qv3GGW+VMixpeXhi"
+            "eCBHXb_a!}wbBb>s0>Y(~15?Zl7ggeAEX{<Nz6C60L%8=Tum?BNHGfG_L}Jeo<wLj-Oe)1dT"
+            "5L5xDU$lwX6CHk;<TF2_AG;v-5JS0X4{vumk1zv7q*m6DCGeb5*}%0Yx_=`w_Ux0in0S}=aq"
+            "b{2Yke2kN"),
+    "BERG2_SPRITE": (48, 33, "00d26a0084631c1c1c",
+            "c-muN7<s_#HkttA63+w#?{;njL#~>q4nqATm2I~@jSwQdOD3usd3#Lq^lX5NWGZ=TPV&r{6q"
+            "E`TVfGaA^qdr^GbvbQ15^a4US-lG6(9){aRG@0r2xrk5D_VrDU*CAd1WArEV&7^+6N&bsjB7"
+            ")L_q5_g>HaFE@~Qif{dNy=`qP0B*4}Q6A1!p1bU5eODB-4sseHV&^n+;ctLDWO*0@l86>ss0"
+            "MH9ShUcW2DwAe{RYrqN@bUn90jLsY1w;^ujgA2HxK*w"),
+    "BERG3_SPRITE": (48, 33, "00d26a0084631c1c1c",
+            "c-muN7<s_#HkttA63+w#?{;njL#~>q4nqATm2I~@jSwQdOD3usd3#Lq^lX5NWGZ=TPV&r{6q"
+            "E`TVfGaA^qdr^GbvbQ15^a4US-lG6(9){aRG@0r2xrk5D_VrDU*CAd1WArEV&7^+6N&bsjB7"
+            ")L_q5_g>HaFE@~Qif{dNy=`qP0B*4}Q6A1!p1bU5eODB-4sseHV&^n+;ctLDWO*0@l86>ss0"
+            "MH9ShUcW2DwAe{RYrqN@bUn90jLsY1w;^ujgA2HxK*w"),
+    "BERG4_SPRITE": (79, 33, "00d26a0084631c1c1c",
+            "c-qa<y^fne5CCAOxh~BKrMV6bRw$5CSUdqpJDlC{1SxXTA>F=1T1dq#Iyulqt2{u2wsx5)m8"
+            "tH`%iIh<uJQmuvbF5DJIu`PX7k@ZqyEbOcTfMa_pZfw)NVj`T4%=V#sUo58sUP_X*Yh}+!a7"
+            "mG=9zqCKPQ`Ahfi<8I(2nX~G){S)HtTm=t?r4X^68q5U4l!@L)Fl!6Hsy?kuy&~gNhJRndg+"
+            "OBFIS50hJNCK4DHeDmDraZ(HY+n-&>uTKP$_-adY<U2V)+tM=72WgTr{KH3+uLuN^8uq8UQ-"
+            "_WTyf;>)E3U9zZ{@KPZVv*Idkne>z1RD=&eC-)=Cskvj&!5GxQBgy_GD0R@vjCP^C6w(wwu+"
+            "7j-Y9KJU#~Rl_IMX~;1?haAM4_WE@MtX%0u^`&$Y#>g4n7}i2GPu*quR*CMfwnM~c>P>okj("
+            "q-BCMPH<Rk&rP!XxcO3qMyq=iEwetUGBt>jRub<5Bfo6rbRt7}KL=J&L+f@2U`n0J4Mhxt^>"
+            "0Vvog#TK~G&&ot?Mv8d5*Rl>;4n#uLsb-M4sjU1UT;Zs8a2X}Hg^)%4#6=>A`OXNoQLCG??("
+            "(@nmIpA;ZSqPOPIe}@53>0yJ1f&A~argW>^lP3^8cu-Za&p6c^#*mEFnI"),
+    "TANNE_GROSS": (15, 28, "00d26a0084631c1c1c",
+            "c-muNkV;?xf|EWV@*<eLl>;Q$JT)8OWG9$B=?f%{JXH-~qzRZb^VHnHz&OcMWf_cI1R^17AR"
+            ";_Ka>@Z-ArOfyk^&?r&By?g$ReI96FpTX<Zio_yX^)8*o6Q94=l6"),
+    "TANNE_KLEIN": (11, 18, "00d26a0084631c1c1c",
+            "c-muNo58@qU=$1_OhAO$Yz79#NnQ!)1kWT-A9NyRlBZ?^g2+?}@@(MUHamxb0c0ouVQ&@$"),
+    "BAUM_GROSS": (19, 26, "00d26a0084631c1c1c",
+            "c-muNkj~u300e9&Ri@kk(ng*tlY$u-7$*T~uLK4j5bfy$r&GYRW&^2o29$=G!z%=#85cq9VK"
+            "C`bnKT*Xj!Uj8Aa}sr#lVo+KmrW_?0_@+"),
+    "STRAUCH_GROSS": (19, 12, "00d26a0084631c1c1c",
+            "c-muNkW`s8gMop8?WD@2U<L-pO`a-~yb>6ACIM+rA1JNakOHPv8F0}VP?}fB(`5=!J>!x|nQ"
+            "D`K7y#)y8zu"),
+    "STRAUCH_KLEIN": (13, 9, "00d26a0084631c1c1c",
+            "c-mty^VDo$oaCu$z%$8HWmyW4n4$tATtEbvn*kztfr4rPK_m{e"),
+    "GRAS": (13, 9, "00d26a0084631c1c1c",
+            "c-muN3(jF++~ld*z%$8H)qrslj0GlACV8qX0~4MqlRQ-b6Rr&+"),
+    "TANNE_GROSS_2X": (30, 56, "00d26a0084631c1c1c",
+            "c-muN0D@Bq3~+$NX7ltR$Tpee*#H;6odXv)^3;ThGfwhUH6Ve_tKzAt1{2@r>AL~S=9%QFvJ"
+            "4A51<0Oq056-_Q^-?g$qa~iF3>JBsJIGH&7>I^Y)LRX7%yAO1;m~VW=n(Zx(#NZ1gr5%z{6("
+            "q1hc`xh{B!-Q3Gb*gxHk>4orv|P>>SAW}F0N1A~-tNhgHu2@GB{s2g(8)F82WU~FLU;$rhE!"
+            "PKiU@NR<HyA2%R5H#fgE;g9z1d|Q9+ivG>I|U{Wpr<{COAs~y!@H1j"),
+    "TANNE_KLEIN_2X": (22, 36, "00d26a0084631c1c1c",
+            "c-muNVBlHC00D4D%9I0Wj7$|MBX=8w!K^ZA1}Z~RWl}IIL&{~+WH3WIWy)<Z<D|+YuLP_NHc"
+            "ypFo<1PPM4$+maT91x4v=94lG1Fz$6#CnW*9Iqn1L9+K#@rxhN=OA!2@QfEJHAOmB3PJ47{7"
+            "b+P5*JK%}M|z+?a^k10S_L+-ZQIm>QC!hu%}<Ocu;P)w="),
+    "BAUM_GROSS_2X": (38, 52, "00d26a0084631c1c1c",
+            "c-muN0D{}O+dzl`0?a&BCIOLG4w%O~3BvW%YyfdnU|dxLAdguE##LDc<VqsAQw}gNoJ8TWc_"
+            "O%z8W@c5aTzD!<MNQgO(C8;<-kC3Gf=rGURcI}#^n`4;UWhPFj5#7p>UA{78HXfs9d&AIM)X"
+            "hy%%9zuLKZR3dRivrv+vgD0c=VrDQ@}vg81S%ew?@tQi9=A%T?oHo&;xWR}2y06fbW7zP2CR"
+            "}IPl05&JaY5"),
+    "STRAUCH_GROSS_2X": (38, 24, "00d26a0084631c1c1c",
+            "c-muNU|?YLRGH+dvWx)=jKJI}2OvDgNnq}z8DJiB4wM@V=H666=0eN?A+H>`IbfvO05=DOR1"
+            "HwLK&yF>xl<0Ha3?jSP>-8|%0;t?R|tj6xCq5n3??XUW?<`tuwB4DVqm!B0^&}}R0;BI0CJ@"
+            ">LDIK*x6RIBU;qGP3v0g"),
+    "STRAUCH_KLEIN_2X": (26, 18, "00d26a0084631c1c1c",
+            "c-muNU{0Cjsj`d#2qaa2tSJY8tdk(tq!|nhW}Z+M<0J?xn1Kh%@=8d7vOIm@EDaUBEEhN{1q"
+            "&+!&f*n<nasGvQ&nY>$E2VH2D3??+ivHo%w_-p{u4M;"),
+    "GRAS_2X": (26, 18, "00d26a0084631c1c1c",
+            "c-muNVBp<$JAnZVQYLx%z*wH14Il=y$|O%s0}x9R$Wm2<v%q2}H70q1#n?Q7ER`h(Agn-@Ni"
+            "!H2j679^fUL<tRv?%)gMo2UCy2FZGL)q%6wJT_VgXT50?!nnj!vLK2`Mm^4}#?hv=xjz02>)"
+            "9?E"),
+    "STEGO_SPRITE_1": (54, 38, "090400f197005a3002ba4b08eb8c03faa000cc6b06",
+            "c-muN7zH>$0~Rq>OhF+AJpl~C9gam#3<_v^j{yZ4ThIl)CwZJk7d&xylcx--ASdfj)oY$PPZ"
+            "%7K1Y^`+t9qThbcUG&AvP&?s%om&sY!Qd!UY-i|G%B7{nYDx&?kSmAai}~)^D$EJuAP?zj^{"
+            "DD0M(;QqXHH&&;n=RcEk3#F##vnKj8%HPut|Q}B}A29OXCn-qR`+ewvGUZ<u`)z<w05ftBcJ"
+            "MDI6?j+BUNxyT$Vj37hg6#kQfAY+(zjm`~(*6I}PBuA%gT+&267xx;-0kxxEtyoiecKsWSaF"
+            "}+;i)ozs_G`rN<FwBr{oR?2Ek2wMhrZ6bA6yuz^OA082Gn!CowRX-OhmuGOA1f3IYuWlN2Wb"
+            "06#}*oB"),
+    "STEGO_SPRITE_2": (54, 38, "070300f29700492701d5650af9a000a14505e78a02",
+            "c-muN7zGRr4HzN<46G9{1cey#jW7hCIo@`2P(c-APjjqJay)}-ta_T??VNKMf>E<G=b;L6sC"
+            "%mK^AtPN;DIC<ssB?c{-pSurke;criXerl{`I#b~bN>i>XYy@>Tnh_xYfGvIxQ4?Nh#LDtVt"
+            "2nv`z{6Y~taUDFu})UGwj^&vC_nEvyJOr031<r%3pY02tTNC=3(V!blyud0&Q%2#nEQ_ev`z"
+            "&>1c)!MDvzr6e=O<uBO8$|HSq`&q5U#d*<s+u(Ec97R54i=!`@7!&lJnfcD@&=;++rFJC%mE"
+            "6T-Ok<Qc<S-m9ako;nB;l?&&LX&1B5(P8W^u{x}ADudd~C?)!QF)puxgey3JFyWxeX&4#xM7"
+            "Z^8tX%@|nv)~n}sFo@@Fhej5o$}|RsNzp2kJQ&z+=fYx81;}9XRG9?wwaNq%(ggrSJc5z"),
+}
+
+
+class _Sprite(tuple):
+    """Bytes-Zeilen mit Palettenindizes und zugehoeriger RGBA-Palette."""
+
+    def __new__(cls, rows, palette):
+        self = super().__new__(cls, rows)
+        self.palette = palette       # Index 0 ist transparent
+        return self
+
+
+def _sprite(name):
+    """3-Bit-Sprite entpacken -> _Sprite mit eigener Farbpalette."""
+    w, h, pal, blob = _PACKED[name]
+    if w <= 0 or h <= 0:
+        raise ValueError(f"Ungueltige Sprite-Groesse: {name}")
+    rgb = bytes.fromhex(pal)
+    if len(rgb) % 3 or len(rgb) // 3 > 7:
+        raise ValueError(f"Ungueltige Sprite-Palette: {name}")
+    palette = ((0, 0, 0, 0),) + tuple(
+        tuple(rgb[i:i + 3]) + (255,) for i in range(0, len(rgb), 3))
+
+    raw = zlib.decompress(base64.b85decode(blob))
+    stride = (w * 3 + 7) // 8
+    if len(raw) != h * stride:
+        raise ValueError(f"Ungueltige Sprite-Datenlaenge: {name}")
+    rows = []
+    for y in range(h):
+        value = int.from_bytes(raw[y * stride:(y + 1) * stride], "big")
+        row = bytes((value >> (stride * 8 - 3 * (x + 1))) & 7
+                    for x in range(w))
+        if any(v >= len(palette) for v in row):
+            raise ValueError(f"Palette zu klein fuer Sprite: {name}")
+        rows.append(row)
+    return _Sprite(tuple(rows), palette)
+
+
+# ---------------------------------------------------------
+# Dino-Sprites fuer die Kopfzeilen-Animation, je zwei Phasen, eigene
+# Farbpaletten (Neuentwuerfe aus assets/dinos/, Vorlagen: tmp/sprites_png/):
+# Bronto 48 x 48, Triceratops/Stego 54 x 38, T-Rex/Ptera 48 x 36
+# (Anzeige in doppelter Größe, siehe DINO_SCALE unten)
 # ---------------------------------------------------------
 BRONTO_SPRITE_1 = _sprite("BRONTO_SPRITE_1")   # Brontosaurus, Phase 1 (schaut nach links)
 BRONTO_SPRITE_2 = _sprite("BRONTO_SPRITE_2")   # Brontosaurus, Phase 2 (schaut nach links)
 TREX_SPRITE_1 = _sprite("TREX_SPRITE_1")   # T-Rex, Phase 1 (schaut nach links)
 TREX_SPRITE_2 = _sprite("TREX_SPRITE_2")   # T-Rex, Phase 2 (schaut nach links)
-PTERA_SPRITE_1 = _sprite("PTERA_SPRITE_1")   # Pteranodon, Phase 1 (schaut nach rechts)
-PTERA_SPRITE_2 = _sprite("PTERA_SPRITE_2")   # Pteranodon, Phase 2 (schaut nach rechts)
+PTERA_SPRITE_1 = _sprite("PTERA_SPRITE_1")   # Pteranodon, Phase 1 (schaut nach links)
+PTERA_SPRITE_2 = _sprite("PTERA_SPRITE_2")   # Pteranodon, Phase 2 (schaut nach links)
 TRICERATOPS_SPRITE_1 = _sprite("TRICERATOPS_SPRITE_1")   # Triceratops, Phase 1 (schaut nach links)
 TRICERATOPS_SPRITE_2 = _sprite("TRICERATOPS_SPRITE_2")   # Triceratops, Phase 2 (schaut nach links)
+STEGO_SPRITE_1 = _sprite("STEGO_SPRITE_1")   # Stegosaurus, Phase 1 (schaut nach links)
+STEGO_SPRITE_2 = _sprite("STEGO_SPRITE_2")   # Stegosaurus, Phase 2 (schaut nach links)
 
 
-DINO_COLORS = {"G": (0, 210, 106, 255), "D": (0, 132, 99, 255),
-               "K": (28, 28, 28, 255)}
-# Hintergrund (Berge): gleiche Palette, aber gedaempft, damit die Dinos
+# Anzeige-Overrides fuer klassische Shapes mit der Basis-Palette.
+# Abweichende eigene Shape-Paletten bleiben vollstaendig unveraendert.
+DINO_COLORS = ((0, 0, 0, 0), (0, 210, 106, 255), (0, 132, 99, 255),
+               (28, 28, 28, 255))
+# Hintergrund (Berge): gleiche Indizes, aber gedaempft, damit die Dinos
 # davor stehen und nicht mit der Landschaft verschmelzen.
-BERG_COLORS = {"G": (0, 118, 60, 255), "D": (0, 74, 56, 255),
-               "K": (14, 20, 18, 255)}
+BERG_COLORS = ((0, 0, 0, 0), (0, 118, 60, 255), (0, 74, 56, 255),
+               (14, 20, 18, 255))
 # Mittelgrund (Baeume/Straeucher): zwischen Bergen und Dinos
-TREE_COLORS = {"G": (0, 172, 88, 255), "D": (0, 106, 78, 255),
-               "K": (22, 28, 26, 255)}
+TREE_COLORS = ((0, 0, 0, 0), (0, 172, 88, 255), (0, 106, 78, 255),
+               (22, 28, 26, 255))
 
 
 def _lerp_px(a, b, t):
@@ -1386,26 +2371,50 @@ def _shift_columns(px, frac):
     return out
 
 
-def _scale_rows(rows, factor):
-    """Sprite-Zeilen ganzzahlig vergroessern (Nearest Neighbour, Pixelart)."""
+def _palette_for(rows, colors=None):
+    """Nur klassische Basis-Shapes mit Ebenenfarben ueberschreiben."""
+    own = getattr(rows, "palette", DINO_COLORS)
+    if colors is None or own != DINO_COLORS:
+        return own
+    size = max(len(own), len(colors))
+    return tuple(colors[i] if i < len(colors) else
+                 own[i] if i < len(own) else (0, 0, 0, 0)
+                 for i in range(size))
+
+
+def _flip_sprite(rows):
+    """Sprite horizontal spiegeln und dabei seine Palette mitnehmen."""
+    flipped = tuple(row[::-1] for row in rows)
+    if hasattr(rows, "palette"):
+        return _Sprite(flipped, rows.palette)
+    return flipped
+
+
+def _scale_pixels(px, factor):
+    """RGBA-Matrix ganzzahlig vergroessern (Nearest Neighbour)."""
     if factor <= 1:
-        return rows
+        return px
     out = []
-    for row in rows:
-        big = "".join(ch * factor for ch in row)
-        out.extend([big] * factor)
+    for row in px:
+        big = [pixel for pixel in row for _ in range(factor)]
+        out.extend(big.copy() for _ in range(factor))
     return out
 
 
 def _sprite_png(rows, colors=None):
-    """ASCII-Sprite -> PNG-Bytes (1 Zeichen = 1 Pixel, '.' = transparent)."""
-    colors = colors or DINO_COLORS
-    return _png_pixels([[colors.get(ch, (0, 0, 0, 0)) for ch in row]
-                        for row in rows])
+    """Palettenindex-Sprite -> PNG-Bytes (ein Index = ein Pixel)."""
+    palette = _palette_for(rows, colors)
+    return _png_pixels([[palette[v] if v < len(palette) else (0, 0, 0, 0)
+                         for v in row] for row in rows])
 
 
 def _dino_spec(name, frames, faces, speed, frame_ms, fly=0):
-    """Einen Dino für die Animation beschreiben (Maße aus den Sprite-Zeilen)."""
+    """Einen Dino für die Animation beschreiben (Maße aus den Sprite-Zeilen).
+
+    Anzeige in DINO_SCALE-facher Größe (Pixelart, nearest neighbour);
+    die Maße w/h/foot sind entsprechend skaliert, damit Grundlinie,
+    Flughöhe und Randlogik ohne Sonderfälle stimmen.
+    """
     return {
         "name": name,
         "frames": frames,
@@ -1413,22 +2422,26 @@ def _dino_spec(name, frames, faces, speed, frame_ms, fly=0):
         "speed": speed,          # Pixel pro Sekunde
         "frame_ms": frame_ms,    # Dauer einer Animationsphase
         "fly": fly,              # > 0: Flughöhe über der Grundlinie in Pixel
-        "w": max(len(r) for r in frames[0]),
-        "h": len(frames[0]),
-        "foot": max(i for i, r in enumerate(frames[0]) if r.strip(".")),
+        "w": max(len(r) for r in frames[0]) * DINO_SCALE,
+        "h": len(frames[0]) * DINO_SCALE,
+        "foot": max(i for i, r in enumerate(frames[0]) if any(r)) * DINO_SCALE,
     }
 
 
-# Reihenfolge = Geschwindigkeit aufsteigend: Bronto < Triceratops < T-Rex < Ptera
+# Reihenfolge = Geschwindigkeit aufsteigend:
+# Bronto < Triceratops < Stego < T-Rex < Ptera
+DINO_SCALE = 2           # Anzeige: Dinos in doppelter Größe (Pixelart)
 DINO_RUNNERS = (
     _dino_spec("Brontosaurus", (BRONTO_SPRITE_1, BRONTO_SPRITE_2),
                "left", speed=11, frame_ms=900),
     _dino_spec("Triceratops", (TRICERATOPS_SPRITE_1, TRICERATOPS_SPRITE_2),
                "left", speed=16, frame_ms=780),
+    _dino_spec("Stegosaurus", (STEGO_SPRITE_1, STEGO_SPRITE_2),
+               "left", speed=18, frame_ms=700),
     _dino_spec("T-Rex", (TREX_SPRITE_1, TREX_SPRITE_2),
                "left", speed=22, frame_ms=620),
     _dino_spec("Pteranodon", (PTERA_SPRITE_1, PTERA_SPRITE_2),
-               "right", speed=44, frame_ms=460, fly="canopy"),
+               "left", speed=44, frame_ms=680, fly="canopy"),
 )
 DINO_H = max(spec["h"] for spec in DINO_RUNNERS)
 
@@ -1470,19 +2483,19 @@ GRAS_2X = _sprite("GRAS_2X")   # Grasbueschel (2x)
 # ---------------------------------------------------------
 TREE_BAND_W = 720        # Kachelbreite der vorderen Reihe
 TREE_LIFT = 12           # Standlinie: so viele Pixel ueber der Dino-Grundlinie
-TREE_SPEED = 9.0         # px/s
+TREE_SPEED = 5.8         # px/s
 
 # Hintere Reihe (zwischen Bergen und vorderer Reihe)
 TREE_BACK_W = 640
 TREE_BACK_LIFT = 24
-TREE_BACK_SPEED = 5.5
-TREE_BACK_COLORS = {"G": (0, 138, 70, 255), "D": (0, 84, 62, 255),
-                    "K": (17, 23, 21, 255)}
+TREE_BACK_SPEED = 4.8
+TREE_BACK_COLORS = ((0, 0, 0, 0), (0, 138, 70, 255), (0, 84, 62, 255),
+                    (17, 23, 21, 255))
 
 # Vordergrund (2x-Formen, vor den Dinos auf der Grundlinie)
 TREE_FRONT_W = 560
 TREE_FRONT_LIFT = 0
-TREE_FRONT_SPEED = 15.0
+TREE_FRONT_SPEED = 11.0
 
 
 def _make_band(choices, width, gap):
@@ -1643,9 +2656,10 @@ class _DinoScene:
                 for direction in (1, -1):
                     frames = spec["frames"]
                     if (direction == 1) != natural_right:
-                        frames = [[r[::-1] for r in f] for f in frames]
+                        frames = [_flip_sprite(f) for f in frames]
                     variants[direction] = tuple(
-                        tk.PhotoImage(data=_sprite_png(f)) for f in frames)
+                        tk.PhotoImage(data=_sprite_png(f)).zoom(
+                            DINO_SCALE, DINO_SCALE) for f in frames)
                 photos[spec["name"]] = variants
         except tk.TclError:
             print("Hinweis: PNG-Sprites werden von diesem Tk nicht "
@@ -1657,23 +2671,25 @@ class _DinoScene:
     def _build_bg(self):
         """BERG_PANORAMA nebeneinander zu einem Bild (unterkantenbuendig)."""
         h = max(len(part) for part in BERG_PANORAMA)
-        rows = []
-        for y in range(h):
-            line = ""
-            for part in BERG_PANORAMA:
-                pad = h - len(part)
-                line += part[y - pad] if y >= pad else "." * len(part[0])
-            rows.append(line)
-        rows = _scale_rows(rows, self.BG_SCALE)          # 2x -> 66 Zeilen
-        px = [[BERG_COLORS.get(ch, (0, 0, 0, 0)) for ch in row]
-              for row in rows]
+        width = sum(len(part[0]) for part in BERG_PANORAMA)
+        px = [[(0, 0, 0, 0)] * width for _ in range(h)]
+        x0 = 0
+        for part in BERG_PANORAMA:
+            pad = h - len(part)
+            palette = _palette_for(part, BERG_COLORS)
+            for y, row in enumerate(part):
+                for x, index in enumerate(row):
+                    if index < len(palette):
+                        px[pad + y][x0 + x] = palette[index]
+            x0 += len(part[0])
+        px = _scale_pixels(px, self.BG_SCALE)            # 2x -> 66 Zeilen
         try:
             photos = [tk.PhotoImage(data=_png_pixels(
                 _shift_columns(px, k / self.BG_SUBSTEPS)))
                 for k in range(self.BG_SUBSTEPS)]
         except tk.TclError:
             return [], 0, 0         # Tk ohne PNG-Unterstuetzung
-        return photos, len(rows[0]), len(rows)     # Masse des skalierten Bilds
+        return photos, len(px[0]), len(px)       # Masse des skalierten Bilds
 
     @property
     def _bg_y(self):
@@ -1717,16 +2733,18 @@ class _DinoScene:
     def _build_band(self, band, width, colors):
         """Vegetationsreihe als ein Bild (unterkantenbuendig)."""
         h = max(len(sprite) for sprite, _ in band)
-        rows = [["."] * width for _ in range(h)]
+        px = [[(0, 0, 0, 0)] * width for _ in range(h)]
         for sprite, x0 in band:
             pad = h - len(sprite)
-            for y, line in enumerate(sprite):
-                for x, ch in enumerate(line):
-                    if ch != ".":
-                        rows[pad + y][(x0 + x) % width] = ch   # Kachel-Umbruch
+            palette = _palette_for(sprite, colors)
+            for y, row in enumerate(sprite):
+                for x, index in enumerate(row):
+                    if 0 < index < len(palette):
+                        # Erst aufloesen, dann komponieren: gleiche Indizes
+                        # zweier Shapes koennen verschiedene RGB-Farben haben.
+                        px[pad + y][(x0 + x) % width] = palette[index]
         try:
-            photo = tk.PhotoImage(data=_sprite_png(["".join(r) for r in rows],
-                                                  colors))
+            photo = tk.PhotoImage(data=_png_pixels(px))
         except tk.TclError:
             return None, 0
         return photo, h
@@ -1991,6 +3009,12 @@ btn_duplicate = ttk.Button(card2, text="  Duplizieren", command=duplicate_backup
 if ICONS:
     btn_duplicate.config(image=ICONS["copy"], compound="left")
 btn_duplicate.grid(row=2, column=1, sticky="we", padx=(14, 14), pady=(0, 4))
+
+btn_info = ttk.Button(
+    card2, text="  Backup-Info",
+    command=lambda: show_backup_info(
+        root, backup_var.get(), SAVES_DIR, BACKUP_INFO_CACHE))
+btn_info.grid(row=2, column=2, sticky="e", padx=(0, 14), pady=(0, 4))
 card2.columnconfigure(0, weight=1)
 card2.columnconfigure(1, weight=1)
 

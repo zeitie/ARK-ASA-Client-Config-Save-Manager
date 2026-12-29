@@ -21,8 +21,9 @@ Runs on **Windows and Linux**; backups are interchangeable between both systems.
 - **Backup**: packs `Config`, `DinoExports`, `LocalProfiles`, `SavedArksLocal`, and `SaveGames` from `ShooterGame/Saved` into a ZIP file
 - **Restore**: safe restore via a temp directory, including path traversal protection
 - **Duplicate** existing backups
+- **Backup-Info**: previews players, played maps and active mods from a selected ZIP; mod names, creators, descriptions, icons and dates are resolved online via CFWidget/CurseForge and cached locally
 - **Automatic numbering** and date suggestions for new backups
-- **Initial backup** is automatically created if the backup folder is empty
+- **Initial backup** is automatically created if the backup folder is empty (skipped when ARK is running at start)
 - **Launch ARK** via Steam URI, Proton, or Wine
 - **Fully terminate ARK**: also ends hanging residual processes that block restarts
 - **Auto-save prompt** after closing the client
@@ -192,48 +193,63 @@ wine_prefix=~/.wine
 
 ### Usage Guide
 
-#### Creating a New Backup
+The interface itself is **German-only**; button and section labels are quoted below as
+they appear in the program, with an English gloss in parentheses.
 
-1. In the **NEW BACKUP** field, enter a name (at least **10 characters**).
-   On start, `YYYY-MM-DD #N Backup` is automatically suggested.
-2. Click **Create Backup**.
+#### Creating a New Backup (**NEUE SICHERUNG**)
+
+1. In the input field of the **NEUE SICHERUNG** card, enter a name (at least
+   **10 characters**). On start, `YYYY-MM-DD #N Backup` is automatically suggested.
+2. Click **Sicherung erstellen** (Create Backup).
 
 The name is automatically made unique (`Name (2)`, `Name (3)`, etc.).
 The ZIP file is saved in the `saves/` folder next to the script.
-ARK must be **closed** for this – on Windows, files are locked otherwise.
+ARK must be **closed** for this – CCM refuses to back up while an ARK process is
+running on **both** systems (on Windows the open files would additionally be locked).
 
 #### Selecting a Backup
 
-The **EXISTING BACKUPS** dropdown lists all ZIPs in `saves/`.
+The **VORHANDENE SICHERUNGEN** (EXISTING BACKUPS) dropdown lists all ZIPs in `saves/`.
 When selected, a new name is suggested: the date is set to **today** and
 the counter is reset to `#1` (or incremented if the name already exists).
 
 #### Restoring
 
 1. Select a backup from the dropdown.
-2. Click **Restore**.
+2. Click **Wiederherstellen** (Restore).
 
-Process: Unpack ZIP to a temp directory → delete old ARK folders → move new files.
-If something fails, an error dialog appears instead of a half-finished state.
+Process: the ZIP is extracted to a temp directory; after successful extraction,
+existing ARK folders are replaced with the extracted files. Errors are reported
+in a dialog. Creating an additional backup before restoring is recommended.
 ARK must be closed.
 
-#### Duplicating
+#### Duplicating (**Duplizieren**)
 
 Creates a copy of the selected backup as `... (Copy)`.
 
-#### Open Folder
+#### Backup-Info
+
+Shows locally detectable player names, played maps (including the last map played),
+and the `ActiveMods` list from the selected ZIP without extracting it. Mod metadata
+and icons are loaded online from CFWidget/CurseForge; only numeric mod IDs are sent.
+Metadata is cached for 24 hours and icons for seven days, with an offline cache fallback
+(cache directory: `backup-info-cache/` in the state directory listed under
+[Where is the Data?](#where-is-the-data)).
+`ActiveMods` describes the configured list, not proof that every mod was used on every map.
+
+#### Open Folder (**Ordner öffnen**)
 
 Opens `saves/` in the file manager (`explorer` on Windows, `xdg-open` on Linux).
 
-#### Launch ARK
+#### Launch ARK (**ARK starten**)
 
 Starts the client via the method configured in `ccm.ini`.
 After closing, CCM asks if the current configuration should be saved
 (filename: `YYYY-MM-DD #N AutoSave`).
 
-#### Fully Terminate ARK
+#### Fully Terminate ARK (**ARK beenden**)
 
-Sometimes only the ARK window closes while background processes continue running – a restart is then blocked. The **Terminate ARK** button cleans this up:
+Sometimes only the ARK window closes while background processes continue running – a restart is then blocked. The **ARK beenden** (Terminate ARK) button cleans this up:
 
 1. CCM identifies **all** ARK processes (`ArkAscended.exe`, `ShooterGame.exe`,
    including Proton/Wine remnants) and lists them with PID.
@@ -290,7 +306,11 @@ ARK_CCM/                 ← Program directory
 ├── ccm.sh               Start (Linux)
 ├── ccm.ini              Configuration
 ├── screenshot.png       This image
-├── install_python_embed.bat  Embedded Python setup incl. download (Windows, optional)├── python/              Embedded Python runtime (Windows, optional, not in repo)
+├── install_python_embed.bat  Embedded Python setup incl. download (Windows, optional)
+├── tools/               Sprite/PNG and development tools
+├── assets/dinos/        Sprite source images for tools/prepare_dino_sprites.py
+├── tests/               Unit and UI tests
+├── python/              Embedded Python runtime (Windows, optional, not in repo)
 └── saves/               ZIP backups (created automatically)
 
 <ShooterGame>/Saved/     ← ARK folders to back up
@@ -306,6 +326,18 @@ Default paths for `ShooterGame`:
 - Windows: `%LOCALAPPDATA%\ShooterGame`
 - Linux (Steam/Proton): `~/.steam/steam/steamapps/common/ARK Survival Ascended/ShooterGame`
 
+Settings and cache outside the program directory (single-instance lock and Backup-Info cache):
+
+```
+Windows:  %LOCALAPPDATA%\ark-ccm\
+Linux:    ~/.local/state/ark-ccm/
+├── ccm.lock                 ← single-instance lock (contains the PID)
+└── backup-info-cache/       ← mod metadata (24 h) and icons (7 days)
+```
+
+The lock file is released when CCM exits; a stale file without a running instance
+does not block a new start.
+
 ---
 
 ### Cross-Platform
@@ -313,6 +345,46 @@ Default paths for `ShooterGame`:
 - ZIP entries are always written with `/` – a backup created on Windows can be correctly extracted on Linux (and vice versa).
 - Older backups with `\` as separator are automatically normalized during restore.
 - `saves/` is relative to the script, meaning Windows and Linux can use the same backup folder on a shared partition (e.g., `A:\Programs\ARK_CCM\saves` and `/media/a/Programs/ARK_CCM/saves`).
+
+---
+
+### Header Graphics and Development
+
+The animated header uses four dinosaur types and scrolling landscape layers. Sprite
+data is embedded in `ccm.py` as 3-bit palette indices: index 0 is transparent and
+indices 1–7 reference up to seven RGB colors in each shape's own palette. Rows are
+packed MSB-first with byte padding, then compressed with zlib and Base85.
+
+#### Sprite PNG Tools
+
+The sprite tools require Pillow; the application itself does not.
+
+| Tool | Purpose |
+|---|---|
+| `tools/sprites.py` | Export/import/check the sprites embedded in `ccm.py` (PNG round trip) |
+| `tools/pack_sprites.py` | Pack sprite rows back into the embedded 3-bit/Base85 form |
+| `tools/prepare_dino_sprites.py` | Prepare the dinosaur source images from `assets/dinos/` |
+| `tools/gen_trees.py` | Generate vegetation shapes/code |
+| `tools/anim_test.py` | Visual test bench for the header animation (speed/anim sliders) |
+
+```bash
+python3 -m pip install pillow
+python3 tools/sprites.py export --scale 12
+python3 tools/sprites.py import tmp/sprites_png/BRONTO_SPRITE_1.png --apply
+python3 tools/sprites.py check
+```
+
+The importer accepts RGB/RGBA images and reduces them to at most seven colors per
+shape. Use `--as NAME` to select another target sprite and `--scale N` to specify
+the source pixel size.
+
+#### Tests
+
+```bash
+python3 -m unittest discover -s tests -v
+```
+
+Tk tests are skipped when no display is available.
 
 ---
 
@@ -325,8 +397,8 @@ Default paths for `ShooterGame`:
 | `ModuleNotFoundError: tkinter` | Install tkinter package (Linux), use the python.org installer, or run `install_python_embed.bat` (Windows, embedded) |
 | `ccm.bat` starts the wrong Python (Windows) | The embedded variant needs `python\python.exe`; otherwise remove `python\` to use the Python from `PATH` |
 | "Name must be at least 10 characters long" | Check name length |
-| Backup fails, ARK is still running | Close ARK – on Windows, open files are locked |
-| ARK cannot be restarted after closing | Window is gone, processes still running → press **Terminate ARK** |
+| Backup fails, ARK is still running | Close ARK – CCM refuses to back up while an ARK process runs (on Windows files would additionally be locked) |
+| ARK cannot be restarted after closing | Window is gone, processes still running → press **ARK beenden** |
 | "Process(es) could not be terminated" | Missing permissions: Run CCM as administrator on Windows |
 | "ARK installation directory not found" | Check `ShooterGame_Linux` / `ShooterGame_Win` in `ccm.ini` |
 | GUI too small / blurry (Windows, 4K) | DPI awareness is active; otherwise check Windows scaling |
@@ -370,8 +442,10 @@ Läuft unter **Windows und Linux**, Sicherungen sind zwischen beiden Systemen au
 - **Sichern**: packt `Config`, `DinoExports`, `LocalProfiles`, `SavedArksLocal` und `SaveGames` aus `ShooterGame/Saved` in eine ZIP-Datei
 - **Wiederherstellen**: sicherer Restore über ein Temp-Verzeichnis, inkl. Path-Traversal-Schutz
 - **Duplizieren** bestehender Sicherungen
+- **Backup-Info**: zeigt Spieler, gespielte Karten und ActiveMods aus einer ZIP; Mod-Namen, Creator, Beschreibungen, Icons und Datumswerte werden online über CFWidget/CurseForge aufgelöst und lokal gecacht
 - **Automatische Nummerierung** und Datums-Vorschläge für neue Sicherungen
 - **Erst-Sicherung** wird automatisch angelegt, wenn der Sicherungsordner leer ist
+  (übersprungen, wenn beim Start noch ARK läuft)
 - **ARK starten** per Steam-URI, Proton oder Wine
 - **ARK vollständig beenden**: beendet auch hängende Restprozesse, die einen Neustart blockieren
 - **AutoSave-Angebot** nach dem Beenden des Clients
@@ -551,7 +625,8 @@ wine_prefix=~/.wine
 
 Der Name wird automatisch eindeutig gemacht (`Name (2)`, `Name (3)`, …).
 Die ZIP-Datei landet im Ordner `saves/` neben dem Skript.
-ARK muss dafür **beendet** sein – unter Windows sind sonst Dateien gesperrt.
+ARK muss dafür **beendet** sein – CCM lehnt das Sichern auf **beiden** Systemen ab,
+solange ein ARK-Prozess läuft (unter Windows wären zusätzlich die Dateien gesperrt).
 
 ### Sicherung auswählen
 
@@ -564,13 +639,25 @@ der Zähler auf `#1` zurückgesetzt (bzw. erhöht, wenn der Name schon existiert
 1. Sicherung im Dropdown wählen.
 2. **Wiederherstellen** klicken.
 
-Der Ablauf: ZIP in ein Temp-Verzeichnis entpacken → alte ARK-Ordner löschen → neue Dateien
-verschieben. Schlägt etwas fehl, erscheint ein Fehlerdialog statt eines halbfertigen Zustands.
+Der Ablauf: ZIP in ein Temp-Verzeichnis entpacken → nach erfolgreichem Entpacken
+bestehende ARK-Ordner durch die entpackten Dateien ersetzen. Fehler werden in einem
+Dialog gemeldet. Vor dem Wiederherstellen wird eine zusätzliche Sicherung empfohlen.
 ARK muss beendet sein.
 
 ### Duplizieren
 
 Erzeugt eine Kopie der gewählten Sicherung als `… (Copy)`.
+
+### Backup-Info
+
+Zeigt lokal erkennbare Spielernamen, gespielte Karten (inkl. zuletzt gespielter Karte)
+und die `ActiveMods`-Liste aus der gewählten ZIP, ohne sie zu entpacken. Mod-Metadaten
+und Icons kommen online von CFWidget/CurseForge; übertragen werden nur numerische
+Mod-IDs. Metadaten werden 24 Stunden, Icons sieben Tage gecacht; bei Offline-Betrieb
+dient der Cache als Fallback (`backup-info-cache/` im Zustandsverzeichnis, siehe
+[Wo liegen die Daten?](#wo-liegen-die-daten)).
+`ActiveMods` ist die konfigurierte Liste, kein Nachweis,
+dass jede Mod auf jeder Karte verwendet wurde.
 
 ### Ordner öffnen
 
@@ -658,6 +745,9 @@ ARK_CCM/                 ← Programmverzeichnis
 ├── ccm.ini              Konfiguration
 ├── screenshot.png       Dieses Bild
 ├── install_python_embed.bat  Embedded-Python-Setup inkl. Download (Windows, optional)
+├── tools/               Sprite-/PNG- und Entwicklungswerkzeuge
+├── assets/dinos/        Sprite-Vorlagen für tools/prepare_dino_sprites.py
+├── tests/               Unit- und UI-Tests
 ├── python/              Embedded Python-Laufzeit (Windows, optional, nicht im Repo)
 └── saves/               ZIP-Sicherungen (wird automatisch angelegt)
 
@@ -674,6 +764,19 @@ Standardpfade für `ShooterGame`:
 - Windows: `%LOCALAPPDATA%\ShooterGame`
 - Linux (Steam/Proton): `~/.steam/steam/steamapps/common/ARK Survival Ascended/ShooterGame`
 
+Einstellungen und Cache außerhalb des Programmverzeichnisses (Single-Instance-Sperre
+und Backup-Info-Cache):
+
+```
+Windows:  %LOCALAPPDATA%\ark-ccm\
+Linux:    ~/.local/state/ark-ccm/
+├── ccm.lock                 ← Sperrdatei für den Single-Instance-Schutz (enthält die PID)
+└── backup-info-cache/       ← Mod-Metadaten (24 h) und Icons (7 Tage)
+```
+
+Die Sperre wird beim Beenden von CCM freigegeben; eine übrig gebliebene Datei ohne
+laufende Instanz blockiert keinen Neustart.
+
 ---
 
 ## Plattformübergreifend
@@ -684,6 +787,47 @@ Standardpfade für `ShooterGame`:
 - `saves/` ist relativ zum Skript, d. h. Windows und Linux können auf einer gemeinsamen
   Partition denselben Sicherungsordner nutzen (z. B. `A:\Programs\ARK_CCM\saves` und
   `/media/a/Programs/ARK_CCM/saves`).
+
+---
+
+## Header-Grafiken und Entwicklung
+
+Der animierte Header verwendet vier Dinosaurierarten und mehrere Landschaftsebenen.
+Die Sprite-Daten liegen in `ccm.py` als 3-Bit-Palettenindizes vor: Index 0 ist
+transparent, die Indizes 1–7 verweisen auf bis zu sieben RGB-Farben in der jeweiligen
+Shape-Palette. Zeilen werden MSB-first mit Byte-Padding gepackt und anschließend
+mit zlib und Base85 komprimiert.
+
+### Sprite-PNG-Werkzeuge
+
+Die Sprite-Werkzeuge benötigen Pillow, die Anwendung selbst nicht.
+
+| Werkzeug | Zweck |
+|---|---|
+| `tools/sprites.py` | Export/Import/Prüfung der in `ccm.py` eingebetteten Sprites (PNG-Rundreise) |
+| `tools/pack_sprites.py` | Sprite-Zeilen zurück in die eingebettete 3-Bit-/Base85-Form packen |
+| `tools/prepare_dino_sprites.py` | Dino-Vorlagen aus `assets/dinos/` aufbereiten |
+| `tools/gen_trees.py` | Vegetationsformen/Code erzeugen |
+| `tools/anim_test.py` | Sichtprüfung der Header-Animation (Drehregler für Tempo/Animation) |
+
+```bash
+python3 -m pip install pillow
+python3 tools/sprites.py export --scale 12
+python3 tools/sprites.py import tmp/sprites_png/BRONTO_SPRITE_1.png --apply
+python3 tools/sprites.py check
+```
+
+Der Import akzeptiert RGB-/RGBA-Bilder und reduziert sie auf höchstens sieben Farben
+pro Shape. Mit `--as NAME` wird ein anderes Ziel-Sprite gewählt, mit `--scale N`
+die Pixelgröße der Vorlage angegeben.
+
+### Tests
+
+```bash
+python3 -m unittest discover -s tests -v
+```
+
+Tk-Tests werden übersprungen, wenn kein Display verfügbar ist.
 
 ---
 
