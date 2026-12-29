@@ -14,6 +14,11 @@ Runs on **Windows and Linux**; backups are interchangeable between both systems.
 
 ![CCM Screenshot](screenshot.png)
 
+Backup-Info dialog – overview tab (players anonymized) and mods tab:
+
+![Backup-Info overview](screenshot_backup_info.png)
+![Backup-Info mods](screenshot_backup_info_mods.png)
+
 ---
 
 ### Features
@@ -306,6 +311,8 @@ ARK_CCM/                 ← Program directory
 ├── ccm.sh               Start (Linux)
 ├── ccm.ini              Configuration
 ├── screenshot.png       This image
+├── screenshot_backup_info.png       Backup-Info dialog, overview tab
+├── screenshot_backup_info_mods.png  Backup-Info dialog, mods tab
 ├── install_python_embed.bat  Embedded Python setup incl. download (Windows, optional)
 ├── tools/               Sprite/PNG and development tools
 ├── assets/dinos/        Sprite source images for tools/prepare_dino_sprites.py
@@ -434,6 +441,11 @@ Läuft unter **Windows und Linux**, Sicherungen sind zwischen beiden Systemen au
 `Python 3.8+` · `tkinter` · `psutil` · Lizenz: [MIT](LICENSE)
 
 ![CCM Screenshot](screenshot.png)
+
+Backup-Info-Dialog – Reiter Übersicht (Spieler anonymisiert) und Mods:
+
+![Backup-Info Übersicht](screenshot_backup_info.png)
+![Backup-Info Mods](screenshot_backup_info_mods.png)
 
 ---
 
@@ -744,6 +756,8 @@ ARK_CCM/                 ← Programmverzeichnis
 ├── ccm.sh               Start (Linux)
 ├── ccm.ini              Konfiguration
 ├── screenshot.png       Dieses Bild
+├── screenshot_backup_info.png       Backup-Info-Dialog, Reiter Übersicht
+├── screenshot_backup_info_mods.png  Backup-Info-Dialog, Reiter Mods
 ├── install_python_embed.bat  Embedded-Python-Setup inkl. Download (Windows, optional)
 ├── tools/               Sprite-/PNG- und Entwicklungswerkzeuge
 ├── assets/dinos/        Sprite-Vorlagen für tools/prepare_dino_sprites.py
