@@ -1044,6 +1044,72 @@ def _png_bytes(canvas):
     return _png_pixels(canvas.px)
 
 
+def _load_png_px(path):
+    """PNG-Datei als RGBA-Pixelmatrix lesen (stdlib, unkomprimierte Zeilen).
+
+    Unterstuetzt die in den Assets vorkommenden Varianten: 8 Bit, Truecolor
+    und Truecolor+Alpha, Filter 0-4.
+    """
+    data = open(path, "rb").read()
+    if data[:8] != b"\x89PNG\r\n\x1a\n":
+        raise ValueError(f"kein PNG: {path}")
+    pos, w, h, idat, ct = 8, None, None, bytearray(), None
+    while pos < len(data):
+        (ln,) = struct.unpack(">I", data[pos:pos + 4])
+        tag = data[pos + 4:pos + 8]
+        body = data[pos + 8:pos + 8 + ln]
+        if tag == b"IHDR":
+            w, h, depth, ct = struct.unpack(">IIBB", body[:10])
+        elif tag == b"IDAT":
+            idat += body
+        pos += 12 + ln
+    if depth != 8 or ct not in (2, 6):
+        raise ValueError(f"nicht unterstuetztes PNG-Format: {path}")
+    bpp = 4 if ct == 6 else 3
+    raw = zlib.decompress(bytes(idat))
+    stride = w * bpp
+    rows, prev, p = [], bytearray(stride), 0
+    for _ in range(h):
+        flt = raw[p]
+        p += 1
+        line = bytearray(raw[p:p + stride])
+        p += stride
+        if flt == 1:
+            for i in range(bpp, stride):
+                line[i] = (line[i] + line[i - bpp]) & 255
+        elif flt == 2:
+            for i in range(stride):
+                line[i] = (line[i] + prev[i]) & 255
+        elif flt == 3:
+            for i in range(stride):
+                a = line[i - bpp] if i >= bpp else 0
+                line[i] = (line[i] + ((a + prev[i]) >> 1)) & 255
+        elif flt == 4:
+            for i in range(stride):
+                a = line[i - bpp] if i >= bpp else 0
+                b, c = prev[i], prev[i - bpp] if i >= bpp else 0
+                pa, pb, pc = abs(b - c), abs(a - c), abs(a + b - 2 * c)
+                pr = a if (pa <= pb and pa <= pc) else (b if pb <= pc else c)
+                line[i] = (line[i] + pr) & 255
+        prev = line
+        rows.append(bytes(line))
+    if bpp == 3:                      # auf RGBA ergänzen
+        rows = [b"".join(row[x:x + 3] + b"\xff" for x in range(0, stride, 3))
+                for row in rows]
+    return [tuple(row[x:x + 4] for x in range(0, w * 4, 4)) for row in rows]
+
+
+def _scale_to_width(px, width):
+    """Pixelmatrix per Nearest Neighbour auf `width` skalieren (Hoehe proportional).
+
+    Horizontal zyklisch gemappt: ein nahtloses Quelldatum bleibt nahtlos.
+    """
+    h, w = len(px), len(px[0])
+    nh = max(1, round(h * width / w))
+    return [[px[y * h // nh][x * w // width] for x in range(width)]
+            for y in range(nh)]
+
+
 def _hex(color):
     color = color.lstrip("#")
     return tuple(int(color[i:i + 2], 16) for i in (0, 2, 4)) + (255,)
@@ -2541,6 +2607,24 @@ BG_GAP = 23              # Bergfuss ueber der Dino-Grundlinie (halber Abstand)
 SCENE_H = max(DINO_H, TREE_LIFT + TREE_H, TREE_BACK_LIFT + TREE_BACK_H,
               TREE_FRONT_LIFT + TREE_FRONT_H, BG_GAP + BERG_H)
 
+# ---------------------------------------------------------
+# Versuchsaufbau: Landschaftsbild statt Bergen/Vegetation.  Das Bild wird
+# auf die Breite der Animationsflaeche skaliert und so eingesetzt, dass sein
+# gruener Grasstreifen die Dinos traegt; was oben bzw. unten uebersteht,
+# wird abgeschnitten (Canvas-Abschneidekante bzw. Grundlinie).
+# ---------------------------------------------------------
+LANDSCAPE_ORIG_W = 612      # Breite der Quelldatei
+LANDSCAPE_ORIG_H = 270      # Hoehe der Quelldatei
+LANDSCAPE_GRASS_TOP = 246   # oberste Zeile des gruenen Grasbands im Quellbild
+LANDSCAPE_SINK = 2          # Fuesse stehen so viele (Quell-)Pixel im Gras
+LANDSCAPE_PX = None
+try:
+    LANDSCAPE_PX = _load_png_px(os.path.join(
+        os.path.dirname(os.path.abspath(__file__)),
+        "assets", "landschaft_endlos.png"))
+except (OSError, ValueError, zlib.error, struct.error):
+    LANDSCAPE_PX = None    # Datei fehlt oder unlesbar: Szene ohne Hintergrund
+
 
 
 class _DinoRunner:
@@ -2609,23 +2693,7 @@ class _DinoScene:
         self._bg_x = 0.0
         self._bg_photos, self._bg_w, self._bg_h = self._build_bg()
         self._bg_k = -1               # aktuell gezeigtes Zwischenbild
-        self._tree_photo, self._tree_h = self._build_band(
-            TREE_BAND, TREE_BAND_W, TREE_COLORS)
-        back_photo, self._back_h = self._build_band(
-            TREE_BACK_BAND, TREE_BACK_W, TREE_BACK_COLORS)
-        front_photo, self._front_h = self._build_band(
-            TREE_FRONT_BAND, TREE_FRONT_W, DINO_COLORS)
-        self._bands = [
-            {"tag": "trees_back", "photo": back_photo, "w": TREE_BACK_W,
-             "h": self._back_h, "lift": TREE_BACK_LIFT,
-             "speed": TREE_BACK_SPEED, "x": 0.0, "items": []},
-            {"tag": "trees", "photo": self._tree_photo, "w": TREE_BAND_W,
-             "h": self._tree_h, "lift": TREE_LIFT,
-             "speed": TREE_SPEED, "x": 0.0, "items": []},
-            {"tag": "front", "photo": front_photo, "w": TREE_FRONT_W,
-             "h": self._front_h, "lift": TREE_FRONT_LIFT,
-             "speed": TREE_FRONT_SPEED, "x": 0.0, "items": []},
-        ]
+        self._bands = []              # Versuch: Vegetationsreihen entfernt
         self.spawn_clock = 250        # erster Dino kommt gleich
         self.photos = self._build_photos()
         self.canvas.bind("<Configure>", self._on_resize)
@@ -2642,9 +2710,7 @@ class _DinoScene:
     @property
     def scene_h(self):
         """Platz ueber der Grundlinie, den die Ebenen brauchen."""
-        return max(DINO_H, self._tree_h + TREE_LIFT,
-                   self._back_h + TREE_BACK_LIFT,
-                   self._front_h + TREE_FRONT_LIFT, BG_GAP + self._bg_h)
+        return max(DINO_H, BG_GAP + self._bg_h)
 
     def _build_photos(self):
         """Beide Phasen jeder Figur in beiden Laufrichtungen vorrendern."""
@@ -2669,20 +2735,14 @@ class _DinoScene:
         return photos
 
     def _build_bg(self):
-        """BERG_PANORAMA nebeneinander zu einem Bild (unterkantenbuendig)."""
-        h = max(len(part) for part in BERG_PANORAMA)
-        width = sum(len(part[0]) for part in BERG_PANORAMA)
-        px = [[(0, 0, 0, 0)] * width for _ in range(h)]
-        x0 = 0
-        for part in BERG_PANORAMA:
-            pad = h - len(part)
-            palette = _palette_for(part, BERG_COLORS)
-            for y, row in enumerate(part):
-                for x, index in enumerate(row):
-                    if index < len(palette):
-                        px[pad + y][x0 + x] = palette[index]
-            x0 += len(part[0])
-        px = _scale_pixels(px, self.BG_SCALE)            # 2x -> 66 Zeilen
+        """Landschaftsbild auf Flaechenbreite skalieren + Zwischenbilder.
+
+        Das Quellbild ist eine Periode des endlos laufenden Hintergrunds;
+        die Skalierung mappt horizontal zyklisch, bleibt also nahtlos.
+        """
+        if not LANDSCAPE_PX:
+            return [], 0, 0
+        px = _scale_to_width(LANDSCAPE_PX, self.w)
         try:
             photos = [tk.PhotoImage(data=_png_pixels(
                 _shift_columns(px, k / self.BG_SUBSTEPS)))
@@ -2693,8 +2753,13 @@ class _DinoScene:
 
     @property
     def _bg_y(self):
-        """Oberkante des Panoramas: Bergfuss BG_GAP Pixel ueber der Grundlinie."""
-        return max(0, self.ground_y - BG_GAP - self._bg_h)
+        """Oberkante des Landschaftsbilds: das gruene Grasband liegt
+        LANDSCAPE_SINK (Quell-)Pixel unter der Grundlinie - die Dinos
+        laufen im Gras.  Was oben bzw. unten uebersteht, schneidet das
+        Canvas ab (Himmel bzw. Erdrand)."""
+        f = self.w / LANDSCAPE_ORIG_W
+        return (self.ground_y
+                - round((LANDSCAPE_GRASS_TOP + LANDSCAPE_SINK) * f))
 
     def _layout_bg(self):
         """Panorama so oft kacheln, dass die Flaeche lueckenlos gefuellt ist."""
@@ -2792,9 +2857,10 @@ class _DinoScene:
         self.canvas.tag_raise("front")
 
     def _fly(self, spec):
-        """Flughoehe ueber der Grundlinie in Pixel ('canopy' = Baumwipfel)."""
+        """Flughoehe ueber der Grundlinie in Pixel ('canopy' = so hoch wie
+        moeglich: direkt unter die obere Kante der Animationsflaeche)."""
         if spec["fly"] == "canopy":
-            return TREE_LIFT + self._tree_h
+            return max(1, self.ground_y - spec["foot"] - 2)
         return spec["fly"]
 
     def _top_for(self, spec):
@@ -2828,6 +2894,8 @@ class _DinoScene:
 
     def _on_resize(self, event):
         self.w = max(40, event.width)
+        if LANDSCAPE_PX and self._bg_w != self.w:
+            self._bg_photos, self._bg_w, self._bg_h = self._build_bg()
         self._draw_ground()
         self._layout_bg()
         self._layout_bands()
