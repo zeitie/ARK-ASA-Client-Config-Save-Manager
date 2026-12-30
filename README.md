@@ -14,11 +14,6 @@ Runs on **Windows and Linux**; backups are interchangeable between both systems.
 
 ![CCM Screenshot](screenshot.png)
 
-Backup-Info dialog – overview tab (players anonymized) and mods tab:
-
-![Backup-Info overview](screenshot_backup_info.png)
-![Backup-Info mods](screenshot_backup_info_mods.png)
-
 ---
 
 ### Features
@@ -242,6 +237,10 @@ Metadata is cached for 24 hours and icons for seven days, with an offline cache 
 [Where is the Data?](#where-is-the-data)).
 `ActiveMods` describes the configured list, not proof that every mod was used on every map.
 
+![Backup-Info dialog – overview tab (players anonymized)](screenshot_backup_info.png)
+
+![Backup-Info dialog – mods tab](screenshot_backup_info_mods.png)
+
 #### Open Folder (**Ordner öffnen**)
 
 Opens `saves/` in the file manager (`explorer` on Windows, `xdg-open` on Linux).
@@ -441,11 +440,6 @@ Läuft unter **Windows und Linux**, Sicherungen sind zwischen beiden Systemen au
 `Python 3.8+` · `tkinter` · `psutil` · Lizenz: [MIT](LICENSE)
 
 ![CCM Screenshot](screenshot.png)
-
-Backup-Info-Dialog – Reiter Übersicht (Spieler anonymisiert) und Mods:
-
-![Backup-Info Übersicht](screenshot_backup_info.png)
-![Backup-Info Mods](screenshot_backup_info_mods.png)
 
 ---
 
@@ -670,6 +664,10 @@ dient der Cache als Fallback (`backup-info-cache/` im Zustandsverzeichnis, siehe
 [Wo liegen die Daten?](#wo-liegen-die-daten)).
 `ActiveMods` ist die konfigurierte Liste, kein Nachweis,
 dass jede Mod auf jeder Karte verwendet wurde.
+
+![Backup-Info-Dialog – Reiter Übersicht (Spieler anonymisiert)](screenshot_backup_info.png)
+
+![Backup-Info-Dialog – Reiter Mods](screenshot_backup_info_mods.png)
 
 ### Ordner öffnen
 
