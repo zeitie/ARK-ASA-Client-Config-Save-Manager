@@ -314,7 +314,7 @@ ARK_CCM/                 ← Program directory
 ├── screenshot_backup_info_mods.png  Backup-Info dialog, mods tab
 ├── install_python_embed.bat  Embedded Python setup incl. download (Windows, optional)
 ├── tools/               Sprite/PNG and development tools
-├── assets/dinos/        Sprite source images for tools/prepare_dino_sprites.py
+├── assets/extracted/    Extracted dino assets (4-bit, source for tools/pack_dino_assets.py)
 ├── tests/               Unit and UI tests
 ├── python/              Embedded Python runtime (Windows, optional, not in repo)
 └── saves/               ZIP backups (created automatically)
@@ -369,7 +369,8 @@ The sprite tools require Pillow; the application itself does not.
 |---|---|
 | `tools/sprites.py` | Export/import/check the sprites embedded in `ccm.py` (PNG round trip) |
 | `tools/pack_sprites.py` | Pack sprite rows back into the embedded 3-bit/Base85 form |
-| `tools/prepare_dino_sprites.py` | Prepare the dinosaur source images from `assets/dinos/` |
+| `tools/extract_assets.py` | Extract assets from a sprite sheet as 4-bit PNGs (7 colors + transparency) |
+| `tools/pack_dino_assets.py` | Pack the extracted dinos from `assets/extracted/` into `ccm.py` |
 | `tools/gen_trees.py` | Generate vegetation shapes/code |
 | `tools/anim_test.py` | Visual test bench for the header animation (speed/anim sliders) |
 
@@ -758,7 +759,7 @@ ARK_CCM/                 ← Programmverzeichnis
 ├── screenshot_backup_info_mods.png  Backup-Info-Dialog, Reiter Mods
 ├── install_python_embed.bat  Embedded-Python-Setup inkl. Download (Windows, optional)
 ├── tools/               Sprite-/PNG- und Entwicklungswerkzeuge
-├── assets/dinos/        Sprite-Vorlagen für tools/prepare_dino_sprites.py
+├── assets/extracted/    Extrahierte Dino-Assets (4-Bit, Quelle für tools/pack_dino_assets.py)
 ├── tests/               Unit- und UI-Tests
 ├── python/              Embedded Python-Laufzeit (Windows, optional, nicht im Repo)
 └── saves/               ZIP-Sicherungen (wird automatisch angelegt)
@@ -818,7 +819,8 @@ Die Sprite-Werkzeuge benötigen Pillow, die Anwendung selbst nicht.
 |---|---|
 | `tools/sprites.py` | Export/Import/Prüfung der in `ccm.py` eingebetteten Sprites (PNG-Rundreise) |
 | `tools/pack_sprites.py` | Sprite-Zeilen zurück in die eingebettete 3-Bit-/Base85-Form packen |
-| `tools/prepare_dino_sprites.py` | Dino-Vorlagen aus `assets/dinos/` aufbereiten |
+| `tools/extract_assets.py` | Assets aus einem Sprite-Sheet als 4-Bit-PNGs extrahieren (7 Farben + Transparenz) |
+| `tools/pack_dino_assets.py` | Die extrahierten Dinos aus `assets/extracted/` in `ccm.py` packen |
 | `tools/gen_trees.py` | Vegetationsformen/Code erzeugen |
 | `tools/anim_test.py` | Sichtprüfung der Header-Animation (Drehregler für Tempo/Animation) |
 

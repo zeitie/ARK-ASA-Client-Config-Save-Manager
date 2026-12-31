@@ -21,6 +21,7 @@ Teststand immer genau das zeigt, was die App zeigt.
 import ast
 import base64
 import json
+import os
 import random
 import struct
 import tkinter as tk
@@ -33,13 +34,7 @@ ROOT = Path(__file__).resolve().parent.parent
 ASSETS = ROOT / "assets" / "dinos"
 CCM_PY = ROOT / "ccm.py"
 
-DISPLAY_NAMES = {
-    "BRONTO": "Brontosaurus",
-    "TRICERATOPS": "Triceratops",
-    "STEGO": "Stegosaurus",
-    "TREX": "T-Rex",
-    "PTERA": "Pteranodon",
-}
+DISPLAY_NAMES = {}       # Label = Name aus ccm.py (DINO_RUNNERS)
 
 
 # ---------------------------------------------------------
@@ -55,6 +50,7 @@ def _load_ccm_anim():
         return "".join(lines[node.lineno - 1:node.end_lineno])
 
     segment = png_pixels_src = color_assign = None
+    helper_srcs = []
     runner_cls = None
     scene_attrs = {}
     for node in tree.body:
@@ -66,8 +62,12 @@ def _load_ccm_anim():
                         isinstance(n, ast.Name) and n.id == "BG"
                         for n in target.elts):
                     color_assign = node
-        elif isinstance(node, ast.FunctionDef) and node.name == "_png_pixels":
-            png_pixels_src = node_lines(node)
+        elif isinstance(node, ast.FunctionDef):
+            if node.name == "_png_pixels":
+                png_pixels_src = node_lines(node)
+            elif node.name in ("_load_png_px", "_scale_to_width",
+                               "_make_seamless"):
+                helper_srcs.append(node_lines(node))
         elif isinstance(node, ast.ClassDef) and node.name == "_DinoRunner":
             runner_cls = node
         elif isinstance(node, ast.ClassDef) and node.name == "_DinoScene":
@@ -85,9 +85,11 @@ def _load_ccm_anim():
 
     # Von der _PACKED-Zuweisung bis vor _DinoRunner: enthaelt _sprite,
     # Farbreiter, Dino-/Berg-/Baum-Sprites und die Band-Zusammenstellung.
-    code = (png_pixels_src + "\n"
+    code = ("\n".join(helper_srcs) + "\n"
+            + png_pixels_src + "\n"
             + "".join(lines[segment.lineno - 1:runner_cls.lineno - 1]))
-    ns = {"zlib": zlib, "base64": base64, "struct": struct, "random": random}
+    ns = {"zlib": zlib, "base64": base64, "struct": struct, "random": random,
+          "os": os, "__file__": str(CCM_PY)}
     exec(compile(code, str(CCM_PY), "exec"), ns)
 
     colors = {}
@@ -123,7 +125,7 @@ TREE_BACK_W, TREE_BACK_LIFT, TREE_BACK_SPEED = (
 TREE_FRONT_W, TREE_FRONT_LIFT, TREE_FRONT_SPEED = (
     NS["TREE_FRONT_W"], NS["TREE_FRONT_LIFT"], NS["TREE_FRONT_SPEED"])
 BG_SCALE, BG_GAP = NS["BG_SCALE"], NS["BG_GAP"]
-DINO_SCALE = 2           # Testumgebung: Dinos in doppelter Größe (Pixelart)
+DINO_SCALE = None        # entfallen: Anzeige-Skalierung kommt aus DINO_RUNNERS (zoom)
 BG_SPEED = CCM["BG_SPEED"]
 BG_SUBSTEPS = CCM["BG_SUBSTEPS"]
 SPAWN_MIN_MS, SPAWN_MAX_MS = CCM["SPAWN_MIN_MS"], CCM["SPAWN_MAX_MS"]
@@ -182,39 +184,30 @@ def _decode_png(path):
 
 
 def _load_dino_specs():
-    """Dino-Specs aus manifest.json + PNG-Frames (RGBA-Matrizen).
+    """Dino-Specs aus ccm.py übernehmen (DINO_RUNNERS, eine Phase je Dino).
 
-    Maße sind direkt auf DINO_SCALE skaliert, damit Layout und
-    Kollisionsränder in der Szene ohne Sonderfälle stimmen.
+    Die Skalierung (zoom) kommt pro Dino aus ccm.py und folgt den
+    Größenverhältnissen der Jurassic-Szene-Vorlage.
     """
-    man = json.loads((ASSETS / "manifest.json").read_text(encoding="utf-8"))
     specs = []
-    for entry in man["dinos"]:
-        frames = [_decode_png(ASSETS / fn) for fn in entry["frames"]]
-        first = frames[0]
-        w, h = len(first[0]), len(first)
-        for fn, frame in zip(entry["frames"], frames):
-            fw, fh = len(frame[0]), len(frame)
-            if (fw, fh) != (w, h):
-                raise ValueError(f"Frame-Maße uneinheitlich bei {fn}: "
-                                 f"{fw}x{fh} statt {w}x{h}")
-        foot = max(y for y, row in enumerate(first) if any(px[3] for px in row))
+    for spec in NS["DINO_RUNNERS"]:
+        sprite = spec["frames"][0]
+        foot = max(y for y, row in enumerate(sprite) if any(row))
         specs.append({
-            "name": entry["name"],
-            "label": DISPLAY_NAMES.get(entry["name"], entry["name"]),
-            "frames": frames,
-            "faces": entry.get("faces", "left"),
-            "speed": float(entry.get("speed", 12)),
-            "frame_ms": float(entry.get("frame_ms", 700)),
-            "fly": entry.get("fly", 0),
-            "w": w * DINO_SCALE, "h": h * DINO_SCALE,
-            "foot": foot * DINO_SCALE,
+            "name": spec["name"],
+            "label": DISPLAY_NAMES.get(spec["name"], spec["name"]),
+            "frames": (sprite,),
+            "faces": spec["faces"],
+            "speed": float(spec["speed"]),
+            "frame_ms": float(spec["frame_ms"]),
+            "fly": spec["fly"],
+            "zoom": spec["zoom"],
+            "w": spec["w"], "h": spec["h"], "foot": spec["foot"],
             "speed_fac": 1.0,
             "frame_fac": 1.0,
-            "photos": {},          # {direction: (Phase1, Phase2)}
+            "photos": {},          # {direction: (Phase1, ...)}
         })
-    specs.sort(key=lambda s: s["speed"])   # Reihenfolge wie in ccm.py
-    return specs
+    return specs   # ccm.py liefert bereits nach Tempo sortiert
 
 
 def _scene_height(specs):
@@ -299,18 +292,17 @@ class TestScene:
 
     # -- Vorbereitung -------------------------------------------------
     def _build_photos(self):
-        """Beide Phasen jeder Spezies in beiden Richtungen vorrendern."""
+        """Jede Spezies in beiden Richtungen vorrendern (eine Phase)."""
         for spec in self.specs:
             variants = {}
             for direction in (1, -1):
-                frames = spec["frames"]
-                # PNG-Shapes schauen nach links; für rechts spiegeln
-                if direction == 1:
-                    frames = [[row[::-1] for row in frame] for frame in frames]
-                variants[direction] = tuple(
-                    tk.PhotoImage(data=NS["_png_pixels"](frame)).zoom(
-                        DINO_SCALE, DINO_SCALE)
-                    for frame in frames)
+                sprite = spec["frames"][0]
+                natural_right = spec["faces"] == "right"
+                if (direction == 1) != natural_right:
+                    sprite = NS["_flip_sprite"](sprite)
+                photo = tk.PhotoImage(data=NS["_sprite_png"](
+                    NS["_scale_sprite"](sprite, spec["zoom"])))
+                variants[direction] = (photo,)
             spec["photos"] = variants
 
     def _build_bg(self):
@@ -440,9 +432,11 @@ class TestScene:
             r.clock += dt * 1000.0 * frame_fac
             if r.clock >= r.spec["frame_ms"]:
                 r.clock -= r.spec["frame_ms"]
-                r.frame ^= 1
-                self.canvas.itemconfigure(
-                    r.item, image=r.photos[r.dir][r.frame])
+                phases = r.photos[r.dir]
+                if len(phases) > 1:      # mehrphasige Figuren wechseln
+                    r.frame ^= 1
+                    self.canvas.itemconfigure(
+                        r.item, image=phases[r.frame])
         self.canvas.coords(r.item, round(r.x), r.top)
 
     # -- Dinos --------------------------------------------------------
@@ -565,22 +559,21 @@ class AnimTestApp:
     # -- Frame-Vorschau (visuelle Shape-Kontrolle) --------------------
     def _build_preview(self):
         box = tk.LabelFrame(self.root, bg=BG, fg=MUTED,
-                            text=" Frame-Vorschau (2×, beide Phasen – Blickrichtung links) ")
+                            text=" Frame-Vorschau (Anzeige-Skalierung aus ccm.py) ")
         box.pack(fill="x", padx=14, pady=(2, 4))
         row = tk.Frame(box, bg=BG)
         row.pack(anchor="w", padx=8, pady=4)
         for spec in self.specs:
             cell = tk.Frame(row, bg=BG)
             cell.pack(side="left", padx=6)
-            for frame in spec["frames"]:
-                photo = tk.PhotoImage(
-                    data=NS["_png_pixels"](frame)).zoom(2, 2)
-                self._preview_photos.append(photo)
-                tk.Label(cell, image=photo, bg=BG).pack(side="left", padx=2)
+            photo = tk.PhotoImage(data=NS["_sprite_png"](
+                NS["_scale_sprite"](spec["frames"][0], spec["zoom"])))
+            self._preview_photos.append(photo)
+            tk.Label(cell, image=photo, bg=BG).pack(side="left", padx=2)
             tk.Label(cell, text=spec["label"], bg=BG, fg=TEXT,
                      font=("Helvetica", 9, "bold")).pack()
             tk.Label(cell, text=f"{spec['speed']:.0f} px/s · "
-                                f"{spec['frame_ms']:.0f} ms/Phase",
+                                f"zoom {spec['zoom']:g}",
                      bg=BG, fg=MUTED, font=("Helvetica", 8)).pack()
 
     # -- Regler --------------------------------------------------------
@@ -703,7 +696,7 @@ class AnimTestApp:
             "Faktor 1.00 = unverändert.  Nur Zeilen mit „← geändert“",
             "müssen in ccm.py angepasst werden.",
             "",
-            "# --- DINO_RUNNERS (ccm.py) – Basiswerte: manifest.json ---",
+            "# --- DINO_RUNNERS (ccm.py) – Basiswerte aus der Jurassic-Szene-Vorlage ---",
         ]
         ccm_names = {"Brontosaurus", "Triceratops", "T-Rex", "Pteranodon"}
         for spec, tempo, anim in self.dino_vars:

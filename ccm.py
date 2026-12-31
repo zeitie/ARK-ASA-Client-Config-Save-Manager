@@ -2235,58 +2235,23 @@ def show_backup_info(parent, selected: str, saves_dir, cache_dir=None):
 # Farben reduziert; ein ASCII-Zwischenformat ist nicht mehr noetig.
 # ---------------------------------------------------------
 _PACKED = {
-    "BRONTO_SPRITE_1": (48, 48, "92529c00000062356938183d894c920d050e9d5da7",
-            "c-muN7+~P3GRXl&K&W@y?G9uC#wB~^|Ia`c;k8%)omqh_qWMz&tEVZ7$Vt_uXd*Awwxf#Z{C"
-            "xfiRfKhR?j}?b1|iR++^wi?<|>Nmzz{irDiSm)2i0E;{*$WFMJA)GIX_zkRfH+!rV#@{k?Uw"
-            "8EK4SRLKQJonf#17cN>x;O;skvM0vlNnSdfPDJW;+79?GhvOyv@8jwu(&AsHEcT)gi`y@}5*"
-            "_kTW)lfvHOR7w|a{yh$A0CfqE`fBFO!Cx4gby$+cy5{GX}SO^BDl%(|NrwU^Z(oIfu)5c-`s"
-            "7tmt4D@^Bv}-q#B^MC0iy%-TMF+xs<@PWUHEUP!v=o87ktCecA&elK=bc1E&95<s3NW^B^K="
-            "cY+d_a*wJxFl^3O0E+-!qre0-9O!;e6*7}I04!5`%>"),
-    "BRONTO_SPRITE_2": (48, 48, "91529b0000003e18436235699c5ca6894c920f0810",
-            "c-muNpeJDRRGEY-!v6o;od?JQd^?xj&V7L_qP|e&k|(kVqpzpg8Bbkgku1+^YdqH?i#U0%)j"
-            "<`>@-%Wn6{++zyM!Xbz^-;%$a5o#3nzI`-qwTaXrIZ_4yYo2kEPIjS}=JLn#h#NUT7jEbCu9"
-            "SW6F$Ms3IaN+b*DqEWs3cfhHoSatBp}@ubS^9nAm#BZ8Xoqsrv@v3rYa6_7<{=RPXVb3xKIc"
-            "?(b^Kdk{K@=Rq?-lU|G$!<RowomfhHg}`Sv-`**Dl;Cc+<E*KMdYc<B+s2&AR@v?fFg6Zv`q"
-            "3;dwBpF8bFarejxGN7H|<@1gYH4-SRjYqV4}F&q==9)GSr{f3AV}h11Hnd+DF8>n3@!>UKcf"
-            "=;b?ii^$e*w_h+mJqr`*+`?@7?Y0Ml%tZyLNbMGutsoJhDM!E}-kv}aVB+&&U?>8I0As~3PZ"
-            "jo;D*J&Vo+_XaU<8p&U<3pW#H4rt^SG0n"),
-    "TREX_SPRITE_1": (48, 36, "e626101e060560110ab82118a11c13d82412e6321c",
-            "c-muNpdL_ZK;<_u{*^)zU>EXR=8Ynv<aumWNdl^f%A^z>WD#YP3zIxABAc!CdcCmOjx9(cs&"
-            "h)`yg43q0U^T5sWR=P+NCTcMQgWR`)HM{n}HCS<f$NMESzbofNUT0k(r#+!chEDF5$Uh#sy>"
-            "%Zy}$S<H<+@OlgmN)FOEu5F)asMxJJeQhN|0b92=^jf9sOB1D8d8BU&=yzr6%!W;(%xspkKJ"
-            "FcKOX~|^GV;%>Pty7sCygWGoMP$wdzsZY`wN)Iuz-Z-z<Rk`{SF;&d7Iq?u@Jx<PU=T4<L5K"
-            "v*yPCnk<cSCqp_U`79Z;fej+)vn)VQ7mj5bQr4gk|hOg8"),
-    "TREX_SPRITE_2": (48, 36, "e5260f0200016e130ec0281c9e1b0ff32811300906",
-            "c-muNAQz}Kpb0SEx`e{#KOlD^3q{1Z{+s${2V^ZVg;u|ptUwX*RC$zm7Fi^iQ(buDq$NlqX1"
-            "CYOO=&lqfDqD-Eq(Ds?Pe50gstp$zM<;j)gEvWmbcsPeKZn|S*rjSn&hdl&S28Rt6z})B64F"
-            "U=Q{5TNFwZ0W_T9NtU&gPzmQMMvByXPOjSufYL+|?5F%6026-ADUOWdO@^GbEp^;F^MTAf8z"
-            "h!uKWwP4D1#lsI4+h&clY80?5GDh0y0DMR6_l|2G561<*$0qCo;+($mqiibk89u)Msc>h-v!"
-            "3leq<4*S2q~S3z3}7AoJ`71H(Gq0)$9-956IQjZ6@lDz<|x@<fCr)BAN8=|P2r)C2%bnq7$"),
-    "PTERA_SPRITE_1": (48, 36, "02080c0a304627a2dc30afea258cbc114b6e1475b6",
-            "c-muN7_@*>Ws(CjpM`ntw%dWoA{KA&|Np)TNr3Uv&j0_vqKMqw_4}`C2eK}&|95ZdAe+pT`~"
-            "REwCpb6Ar9t@ry{;b<U;@I@9S!sUOxmXc<$J1{^B$QhoiWK1D!@E<>#^Rl>(Y7K<5VEJq*W%"
-            "FXBT<gF7i~~b_r}3%Or14m6^KAx!djlSx}8ClU$g#Omchbsj7?QAimp?S|=JduV_H{Lgj7NT"
-            "?Vf51Y}pwj$XhJ_6XT$qRW#QSQ?N;7*!@Q3<&@L<tj)C"),
-    "PTERA_SPRITE_2": (48, 36, "02070a227ca6279bd2144c6b09314c30b2ed1574ad",
-            "c-muN80x?QmCL9yYo!7bUqNV+=XO;j5tc0b|NnnyASq#;Tz~uDO_(`Mo+=DlfB!$3b_*sy<+"
-            "cm6{J+z=TVM(db%j)>&Mujp3RNJf(ruCKyXW5d+|8aE9w3pk+ivcZJG*?_ZL`mwDqEHSMV3t"
-            "R&fVrRQ#dns>Xr#Ary3X-ggjL}brl#mRc_6ie}Q4`C9qMGASNcYIXQ@$pn8o7E;|eX0P_Agl"
-            "K"),
-    "TRICERATOPS_SPRITE_1": (54, 38, "8fc41f0000005b8b18374b1184b81f9dd22d0d1204",
-            "c-muN80o+hix~S{EP}%8zcgS9n(n|5RK2UVqsdcc0*avCN3|U-lROnr1j|>N?)-T>cl{rPkd"
-            "UL1r|I&QDwBLKBGfLAy~%01yi;Y{P1AiaF;4A%m(Hy#JI%J;U7ijT)LePvJm=c)ou=DvFPZZ"
-            "LCfKPm$#Y|nXYRJ!C6i~tRRXP88|1m|+U;fAeIGysInLdfR5J0Br^>9mYTG>vph{=wOpgC7<"
-            "f$?_a@!`)^HA>!#Z0<XHOUiba>*pmoeQ8!ng3s2@^;(p+>J}-Zd1DgcfaV7lR$-vDlb)*Oh*"
-            "Kr%Ku-UDm&Ho|0<dD03rA@o`JzqZK+hiZJ1LTL~d6C1+8x_yCwg7D@>{QBz+|?X~n>);sFai"
-            "po5?!%Onqq(*^)6z;$B"),
-    "TRICERATOPS_SPRITE_2": (54, 38, "8ec31e0000005f901b86b91e0c100439510e9acd2e",
-            "c-muN7&(B+6N{kURV;#=D?=~^H}>wr5M!KaxQoeCWde$rR;8L1>$ck&D1ynHx?5JNO!D<W5@"
-            "fdX)X%x8GReDA0Vc#UA>@;1zw%F&lZu~i!31?Doqv8(Kf+UG+Z~l}4NwEqzSirW$=C2S+;+Q"
-            "V#tW#RljmEYV323;w%Y}hzd{9#JPmjFloxsCZo8c`soDV|Xy>W^DH$j@$?bN*u_p&0f)<`Cl"
-            "j5q2JXL1gZaMbwC)D=;Pi92<Px4fmEU9vw({KSq>9*tlUL64mD)vcos$765ofMrrtz}aE|Nk"
-            "fZggn)1pibpfnfBqNbndo?Dw9%FrZ>QR#j0`zsDFOTq|zPpUclq1<<1KR)<l(=xu=Cv;es`H"
-            "H5gdqpUhZSYM0^w6TARa$+G#$w9Oe&|7XAi!&YZ7u&mv7YtjnFd8IJ@;0OZR#pD4b6-Y=i0E"
-            "xAOoB"),
+    "ANKYLOSAURUS_SPRITE": (59, 26, "57382f3a231b492a21724e4708040488645c351911",
+            "c-oWpNnXH!34Uj)O#w5Q8d#C!Zzq-9XaLf>BEK_Dkc4x$Tm~xr{X})!$-LVRFyTv{Dzgn3#3"
+            "Z71H_gu7<gu&)BFyHgGRuKMV9RXXNxxM#ooNez2s3V0yXD8eblGj6X_s@i%v3oAHHES4cILx"
+            "Or6|`W(^D5ks?LL%E_XY3VW!G0)n!qto1$_zWk7{lfWkS`Cg&R6QrYI6yX7oQ`EK7WsasCHR"
+            "lDuGEjneI7tB+_x!YQoMWuf6db8zp%C_4IP+_LrZ4;MVQe779vgKsXq)R0*Q*5_Q62I=d<hI"
+            "Wg&)jL3Vqn6|+b(%{XMefvG3|7w%B0{ds4%zLEl)+=x?R58fI%_YD02nWM-OLbs;I92|59a="
+            "r^=ZLGq*i}h$|Z9s<f{E|5s(Yr&^i`SK1ATu!;6glh%5m@T8PU$qWoKw;<tY)@yIlTC)GI%F"
+            "ann9*DRw>$|mO!tco3{jRq?;4#6#Xx7$XHsOLw%PdwD;VpU%W*07)O_;@C<%AIS-J-(yt(C#"
+            "-!Yqbc2w~>jg(lov)Edn$oMO8r1Q(X~2wuRi_=j<cZh>CQa)>YhI&`l*"),
+    "BAUM_GROSS": (19, 26, "00d26a0084631c1c1c",
+            "c-muNkj~u300e9&Ri@kk(ng*tlY$u-7$*T~uLK4j5bfy$r&GYRW&^2o29$=G!z%=#85cq9VK"
+            "C`bnKT*Xj!Uj8Aa}sr#lVo+KmrW_?0_@+"),
+    "BAUM_GROSS_2X": (38, 52, "00d26a0084631c1c1c",
+            "c-muN0D{}O+dzl`0?a&BCIOLG4w%O~3BvW%YyfdnU|dxLAdguE##LDc<VqsAQw}gNoJ8TWc_"
+            "O%z8W@c5aTzD!<MNQgO(C8;<-kC3Gf=rGURcI}#^n`4;UWhPFj5#7p>UA{78HXfs9d&AIM)X"
+            "hy%%9zuLKZR3dRivrv+vgD0c=VrDQ@}vg81S%ew?@tQi9=A%T?oHo&;xWR}2y06fbW7zP2CR"
+            "}IPl05&JaY5"),
     "BERG1_SPRITE": (48, 33, "00d26a0084631c1c1c",
             "c-qa-p$@_@5C&jK6BHO6mRu8-p!N(1uA2c22?jBN;T^EppM_+0A!ssz#_kOuybO0^gD?b^rJ"
             "4Bp_j<iX<3GOEwJv^8gC=<SOWNS!r$on^82Xk&ZZ}oU^IZiAol5B-SZ@qv3GGW+VMixpeXhi"
@@ -2313,60 +2278,142 @@ _PACKED = {
             "q-BCMPH<Rk&rP!XxcO3qMyq=iEwetUGBt>jRub<5Bfo6rbRt7}KL=J&L+f@2U`n0J4Mhxt^>"
             "0Vvog#TK~G&&ot?Mv8d5*Rl>;4n#uLsb-M4sjU1UT;Zs8a2X}Hg^)%4#6=>A`OXNoQLCG??("
             "(@nmIpA;ZSqPOPIe}@53>0yJ1f&A~argW>^lP3^8cu-Za&p6c^#*mEFnI"),
-    "TANNE_GROSS": (15, 28, "00d26a0084631c1c1c",
-            "c-muNkV;?xf|EWV@*<eLl>;Q$JT)8OWG9$B=?f%{JXH-~qzRZb^VHnHz&OcMWf_cI1R^17AR"
-            ";_Ka>@Z-ArOfyk^&?r&By?g$ReI96FpTX<Zio_yX^)8*o6Q94=l6"),
-    "TANNE_KLEIN": (11, 18, "00d26a0084631c1c1c",
-            "c-muNo58@qU=$1_OhAO$Yz79#NnQ!)1kWT-A9NyRlBZ?^g2+?}@@(MUHamxb0c0ouVQ&@$"),
-    "BAUM_GROSS": (19, 26, "00d26a0084631c1c1c",
-            "c-muNkj~u300e9&Ri@kk(ng*tlY$u-7$*T~uLK4j5bfy$r&GYRW&^2o29$=G!z%=#85cq9VK"
-            "C`bnKT*Xj!Uj8Aa}sr#lVo+KmrW_?0_@+"),
+    "BRACHIO_SPRITE": (102, 50, "8e8c66757348bfbf930a0b046668405255373c3f20",
+            "c-oDXUr19?9LMinhU_7%75yQoxz3%Y4N6i7YWSe#*&1Uv=R-sA!Kcy92=YzxF_NGiHi-=JVM"
+            "6!DEXVF0WDk1^jGzc7>UqewAP{4;C^FYM_in4{x$a&L2QI%4zklD~IfvuweSD6y@?8zjeydN"
+            "}!lU2g^|3=>P8RFOJ@rCd7#^>So$#czmHI)8o^;7V397Jep&bqIoRzM*`lhX54%lG@>x5lau"
+            "(sC6CKkW+=AZ7LdS9`r{b?wqE9&rVkgdSQWL)e+#UbO*uJkgoj>WS8K`<d1R=XHrVFxmVA?q"
+            "QW)Z_YM%<jIA8yJEPnv|^{0S0xFM3fB-#9DIP^pfmkO-<RAu?~L;gBvX25fsES({I2NtTGX7"
+            "r`SLe4J;Yh6aza_#<V0Qb*ztp5!0Xq^(w+fXxGQxR175KDyF-IuI^n_Gi;Z#Ba#dfG(D_iM|"
+            "V+80Uw^j_fs-R(e!kzRohAJb0H{c1cSOa7>Sa-Iz`1wj&V}mW)cNd2p;Je_2#eW{uJwK@E0J"
+            "M#ET^KwhTlSAm3L~X{f4{Ef_83INM#Hg0uRmb;}^Cf<#slYb3C1%W>3`Ol75v?$%36P=)XU!"
+            "94%#*@A}^A0EX&jj8U0F7<UXfyb1dt(s%t7*w^5m(R-13-HW69J!4*l<Qj$YI*^^7*>)EDp1"
+            "g{wEg*mdhL(Dwr2oUJ&%a;F>k5#1KHDHEM|7EO+`sdy*M&M&eW}7!D)h(A|YYkyF5!8s5tqq"
+            "%O=+pz8U2B?fgNCt#j^oY^-rDpX2x|8Pe#c!Z_EUvXg7f1KPR_vD)WJVk<cl%t5ds9UneTFx"
+            "YK^IjLR>#XRJ^zcmTEdWY=ZWoi|AIPQr_3BM@j&eK@7=jQkJ>hVi-r&#lO^E>pn=pW)5)+Wi"
+            "MHSh6IogP+Zh-BeV_ukJU1Y{N+!Oa~d{sqn+7Wx"),
+    "DIMETRODON_SPRITE": (61, 26, "894e23c2b08b6d6e45975932120d0588835656532c",
+            "c-muNfB^jk3|N56B##D6QAX7zokEzxoSB@HQZbc#%;Z#=u>oC_>B1yWHDL@>n2t<VRGH-EfF"
+            ">-~CgiDdD9r=S9bszDoCcFTPok+VnQ)j>O(@Y4O?aWoB%mRQmI2s=ecBaJM7b8W2?NdcX+si"
+            "bUA2H!1+3b0k`_W(W!uS=^Z)<<e*%;_f(VV=|CQTr{|AAeDpL=@gt>EW-`w^sKkaiaP{Ulfa"
+            "O9hNH=obDoxAOJ?(F(W6JWypAc1YwKoY2J@3t7IF!R#Qxo<%-x6`-f=WaV`0~OEtpSyQk?(^"
+            "9|nfh(Ff!ctMXMD%N$H4UOTRlkqH;_BG-Mg#x>Ae{!0M$VP+xOqQ`5$Oj{oCi;>MwwtuKua^"
+            "b}mEg{L}V82kNfhc6SR<l-=8WS{*2Qr@c&jf$%-s{XhS~Y3KX;dU&(}0LQPI(*"),
+    "DIPLODOCUS_SPRITE": (153, 79, "857b5ca2997e7f715a0907058b7d65494033635948",
+            "c-ozp&2JM&7{+agsB(p4FFlNxN`<C}#O<Xi2P87FR-%+hMWKR&3)pyUsUW8k;LV|b0GfqZc-"
+            "6weNDWo1%9t@qRLs?ikdQI7-ift6^pYyhA(b4ZoAvaab@)&<aqzApWuy4#eLtS}nRi2>0N2p"
+            "<P_Sz_QaKxp%<#2e0)bZ7ai7lyNm5k!l?57r)LQxPujT(8Jk#*_>g`2CZ2mcTVJnw!Ge?NQ6"
+            "V=^fwQQ2*!P6wo=x=v|v}8}Fsd<5#c_6)nwt|sajvfXgd3JN`qd-%_7n;GyeLP>A4-{;)^=R"
+            "p*AZib@cIVWOfo8gLe*LTCK}db^uswMsh=52d{Ve%75V^AUY$~Ai;`Bxk(#cLAvabgc&^P#S"
+            "BZz7b@<puO4N%(fxW|cB3_uRERWmV$0t8Dce^EUD;ae$&al)RyZe}%7!t?L#9-GE9LSCdyC;"
+            "UT!Z2n9qch|xGW5N@B)J%v9(CB&yxw)kjO-}CGfQ;a2O2Am7zl*kfbk|{LE}JJNb^)>L)d};"
+            "-NR^MWi=tgw<8IkJvCD|<HAK9C5yf{+9HDU2Ld?llTg3(1e^7?3Zu1b0p}86qGfq#TIqsEWM"
+            "yG~u_AgLa6Zc8cj*)^6(P}m>QcR#h@MojHljzk|lOP~VGEa>I37t6=t?T9DuYJeYaO0F9hS{"
+            "ShK%zS2N#L;>)yGcuwLP<2D^mg)M(eGYWCBSN&qw+X;X0HAA6x)n6Uhq6BKtp2@cVte*z-R("
+            "Qi>ruUA&J|^;cwas^4-jym-!*B^}`qEh$?>dqp<x#rl=!Sd;nWryR2$Ik!z}jeAG?l_!^o+8"
+            "D^IKvJJ%q(?qDN&8e*bM7ZJNhY=+S}Gq7MfOR39`$iOU9@Q|MVn|Y=F#amU5Qli*FDlq&VSH"
+            "np}WR=ffeb+Ex4Kc9D(9{WZ~ZAPGaAKqfWP7v>;lYm>C(ZIR(*<El3$4n;zW(L${biY#m9Gu"
+            "bOAJY}vq3nWrzkVqQ7NpJf<N+0X`zENlojYZ@Mxq^!__tZh`O_5B7XR7Y}@1ez0~(=6wOsDp"
+            "<79yKvYAO1BKd93P0sfk#P&=_IO5pbMRGa`grnntt@x=l$k@!%7cbFTpd2G<31<%TpX*N`Lt"
+            "?NLy?B#Fuk^jq2s(X%)I>T>@VFTq&JJpE{iLa}?Uu8at_{W#CRA<QuZ{|Csamt<05mIu}nMj"
+            "N(H&1Wi{+zExF4&2XRX1*p*s}ArC-)^b4j<xM-!-<ju#X*rs1T4=?Dvmzu{29dr41dgXODJ!"
+            "|*>t8`L)MhyGuF&$wWk0HdZ19OCbCsqg>~s$wfb{4&GLH$WJ4t&%T<%_=4!0qgYBlKd?T_he"
+            "W_l3x;4!wIoZ_is<-QmnuI*LaAm6&wW9J9GqD|_T|y4Cafg%YIW?JX?^L0v$DW3PtXx*+xi{"
+            "VZ|NQ8(lAweK?aJfuBW`ST8b_4tV{<X}#urWO<KyzpiErR45wqcOF4$H<xv^cVp5yVJAA;Td"
+            "@XU2rdhZDO6=NCpF1`_M<u9l=E3ZT<zP~Y^$aq~pry-}LyWKxP{XlYdQhh?hAh#JN)E`XzQh"
+            "oFb-nrm=x5hhl^|4m~zmyQGCtlh3kW;_G*MU6f*x&Ii*=aH8`SY85*^mc73ATcFTK24!BLlo"
+            "lFBfL5^@lz3KrT7J65P5mYjq&@eUeN+ALIod$eH7kya^h9F$h_h<=K?HX@ty~iMJ<*9Q%$V)"
+            "6=|S$l5qQ$ZJC7td(Ap&#Z&`RpfsyoGRS"),
+    "GRAS": (13, 9, "00d26a0084631c1c1c",
+            "c-muN3(jF++~ld*z%$8H)qrslj0GlACV8qX0~4MqlRQ-b6Rr&+"),
+    "GRAS_2X": (26, 18, "00d26a0084631c1c1c",
+            "c-muNVBp<$JAnZVQYLx%z*wH14Il=y$|O%s0}x9R$Wm2<v%q2}H70q1#n?Q7ER`h(Agn-@Ni"
+            "!H2j679^fUL<tRv?%)gMo2UCy2FZGL)q%6wJT_VgXT50?!nnj!vLK2`Mm^4}#?hv=xjz02>)"
+            "9?E"),
+    "PTERA_SPRITE": (73, 24, "0a0605c7ba9c8e745b654e40a6907448362a7c6450",
+            "c-mc(Pbh3r9LLWkG)2lvO-jAPY!OrAPxMyKlUUhEY-h%?P?W`R7Zz;qBqF?p&E#J)ewWC#WJ"
+            "3*}_wKJtNn|k=Xi78lt}|oqb(`Pf{Lbmq@B90n-#LU>QQ9?~%~-+OR1j;mjmX$w_P`7bDvT="
+            "3b7GMKU2_rQ@~H{zj;?+nhksU`)UbU|NTGYgPn9W?1HzG2RoE1Kkcrgys54I(a0CPIcCSBrN"
+            "+zVt7gbnG8gLu~Hd<fSyh448uPGBr4#r-}BIQ@}x4u~+ob-F%j*%boeL08fA~nHFZAY*r<_Q"
+            "6E3|Od9`K22n)jKUqyR3z0nsw&T9Nh#pnAT|QC(|;_fLE)Tm;lE~WkL+1cBMxciG!s`Tr~r5"
+            "BO#}mIZb6))V5y)n9cRg%rwm>!H!5?^m}#ogM*m{V<-<vcQov$alm*2H}Y6<x3ILfoIw8J9?"
+            "xU$=l1^$!e_`e`f?(X%8qZ=aE6;VwJ}D+YD#JCm$knR%>x5)SlmQs?U9S*lX~h9?Wuy8t6G>"
+            "5PZ4R`zU_3dl2C7M=Uq6zPF(CeFA?}{@A={=n{hgAbo@9*zw#%q#l@`"),
+    "RAPTOR_SPRITE": (50, 27, "160c05e7e4d47f6e589b8a70614f33ab9a7dbaae96",
+            "c-muNKn5(6UpX+K0<$9DA810wMbY~opolO&o$aY|1Xbv9U&ieeRH4Nak9jJfnsw*W1O$iE>~"
+            ";hLqs+|)n1FTew%c#_H!wWA0~0B`mAj?Na@)VAXBVI%{#$Z)DsRp-yM5j44Marz#qF)T?rsL"
+            "^&D{?24(oB1Sw<cV!nvDs)o%Ij1F2FyaXSZO3+MXWCAWMZ&j+%1nL(Ya`*zF4lbfpp7#Kvio"
+            "rIVudUkj2_Wg5#s#qpL1Bhww)-Bhbw;=n4Y3FSPu5SyFg;>wZFfgEm0^_EPuM7+vD2l3&Tc8"
+            "Co_vxK4(1din{m?`hVqzbm3*~s8LKotGZHq3%S|1KG9smiiVi*"),
+    "STEGO_SPRITE": (88, 36, "5e61540d0c073e4539515548988a756d6c5e837969",
+            "c-nnaZAep57(N>dS?R<H`!f}ln-c_^CW0+e6vB(L{27fxO>~lHA0?JpY(E5Bd2O8wIzwq_{t"
+            "U$A>aR^~evC{;LA37Zl7=7PTI<JJ<nHNCkSwozIh^z3d3c}qeb4g(@Hc8e>X5FcgeCb|4^tA"
+            "--FXm5Q>fg?pQS+F$pq<?dzP{n)RfxAahW7KJxfgucD6djleC^Ho2#H+KfYu12Si&i4m@SLA"
+            "=6-1ZBs86jtjK3KZkSaaIwKM>^GU6$MB+-_HAlL&nksOT6We${}D>7I@^Oo*&bAHMVIv&)z("
+            "t}A*4t)B{x=CmO}(;gNr0Je<d)g80tJ!Id@UG3@Qio7ZBr&5A|pfiIik{SCjl;IA`jnfedx1"
+            "HsLs<>FUwa47I8!#@hNf-dvY07-dsUV>Oa&MPMb}vQN^gO;fHK&RbEg+TvHdJ8utH7isPR#Y"
+            "n+Wy>)PhwYXT5veBe$fT*p1MXnvsLCU-PZgAiAh1iul=^TP4oU~l)BApS8jX_jP5@Eg=fbWR"
+            "(p+*Z$2n50vEU)artQqtArB@7>C=?1sbza{{C2eH;SJ|Ta^^bn9*T!pX_&3Dy;p7ndZXulTz"
+            "UK`CP_0vL{oD=5_sCKu$t4_R?qsW(6`%trcrIGaPIllY9vu0Utp=4rf}U(X;+7Abkd(i~COl"
+            "kZStVqalEgpGIc<PA0%J)6A8?BqqA!f!;u!am$FZ}brYo^wp|Bqhc<d0jT!t+!{MTrP2TzEb"
+            "HUq}}g(PGc>^@<y%*%C!5;n?kGba(Wd#ym%i#WeHA<g_OF#*y{#cWKx$jsggq1!-WS~En&S4"
+            "-D@Ep!!tZ(2jNS(Kn&QzeAQRBTumm5_eEIk#a4CDuorLwvV?WqE7uK=)ODV3MQp2Qp+L&j"),
     "STRAUCH_GROSS": (19, 12, "00d26a0084631c1c1c",
             "c-muNkW`s8gMop8?WD@2U<L-pO`a-~yb>6ACIM+rA1JNakOHPv8F0}VP?}fB(`5=!J>!x|nQ"
             "D`K7y#)y8zu"),
+    "STRAUCH_GROSS_2X": (38, 24, "00d26a0084631c1c1c",
+            "c-muNU|?YLRGH+dvWx)=jKJI}2OvDgNnq}z8DJiB4wM@V=H666=0eN?A+H>`IbfvO05=DOR1"
+            "HwLK&yF>xl<0Ha3?jSP>-8|%0;t?R|tj6xCq5n3??XUW?<`tuwB4DVqm!B0^&}}R0;BI0CJ@"
+            ">LDIK*x6RIBU;qGP3v0g"),
     "STRAUCH_KLEIN": (13, 9, "00d26a0084631c1c1c",
             "c-mty^VDo$oaCu$z%$8HWmyW4n4$tATtEbvn*kztfr4rPK_m{e"),
-    "GRAS": (13, 9, "00d26a0084631c1c1c",
-            "c-muN3(jF++~ld*z%$8H)qrslj0GlACV8qX0~4MqlRQ-b6Rr&+"),
+    "STRAUCH_KLEIN_2X": (26, 18, "00d26a0084631c1c1c",
+            "c-muNU{0Cjsj`d#2qaa2tSJY8tdk(tq!|nhW}Z+M<0J?xn1Kh%@=8d7vOIm@EDaUBEEhN{1q"
+            "&+!&f*n<nasGvQ&nY>$E2VH2D3??+ivHo%w_-p{u4M;"),
+    "TANNE_GROSS": (15, 28, "00d26a0084631c1c1c",
+            "c-muNkV;?xf|EWV@*<eLl>;Q$JT)8OWG9$B=?f%{JXH-~qzRZb^VHnHz&OcMWf_cI1R^17AR"
+            ";_Ka>@Z-ArOfyk^&?r&By?g$ReI96FpTX<Zio_yX^)8*o6Q94=l6"),
     "TANNE_GROSS_2X": (30, 56, "00d26a0084631c1c1c",
             "c-muN0D@Bq3~+$NX7ltR$Tpee*#H;6odXv)^3;ThGfwhUH6Ve_tKzAt1{2@r>AL~S=9%QFvJ"
             "4A51<0Oq056-_Q^-?g$qa~iF3>JBsJIGH&7>I^Y)LRX7%yAO1;m~VW=n(Zx(#NZ1gr5%z{6("
             "q1hc`xh{B!-Q3Gb*gxHk>4orv|P>>SAW}F0N1A~-tNhgHu2@GB{s2g(8)F82WU~FLU;$rhE!"
             "PKiU@NR<HyA2%R5H#fgE;g9z1d|Q9+ivG>I|U{Wpr<{COAs~y!@H1j"),
+    "TANNE_KLEIN": (11, 18, "00d26a0084631c1c1c",
+            "c-muNo58@qU=$1_OhAO$Yz79#NnQ!)1kWT-A9NyRlBZ?^g2+?}@@(MUHamxb0c0ouVQ&@$"),
     "TANNE_KLEIN_2X": (22, 36, "00d26a0084631c1c1c",
             "c-muNVBlHC00D4D%9I0Wj7$|MBX=8w!K^ZA1}Z~RWl}IIL&{~+WH3WIWy)<Z<D|+YuLP_NHc"
             "ypFo<1PPM4$+maT91x4v=94lG1Fz$6#CnW*9Iqn1L9+K#@rxhN=OA!2@QfEJHAOmB3PJ47{7"
             "b+P5*JK%}M|z+?a^k10S_L+-ZQIm>QC!hu%}<Ocu;P)w="),
-    "BAUM_GROSS_2X": (38, 52, "00d26a0084631c1c1c",
-            "c-muN0D{}O+dzl`0?a&BCIOLG4w%O~3BvW%YyfdnU|dxLAdguE##LDc<VqsAQw}gNoJ8TWc_"
-            "O%z8W@c5aTzD!<MNQgO(C8;<-kC3Gf=rGURcI}#^n`4;UWhPFj5#7p>UA{78HXfs9d&AIM)X"
-            "hy%%9zuLKZR3dRivrv+vgD0c=VrDQ@}vg81S%ew?@tQi9=A%T?oHo&;xWR}2y06fbW7zP2CR"
-            "}IPl05&JaY5"),
-    "STRAUCH_GROSS_2X": (38, 24, "00d26a0084631c1c1c",
-            "c-muNU|?YLRGH+dvWx)=jKJI}2OvDgNnq}z8DJiB4wM@V=H666=0eN?A+H>`IbfvO05=DOR1"
-            "HwLK&yF>xl<0Ha3?jSP>-8|%0;t?R|tj6xCq5n3??XUW?<`tuwB4DVqm!B0^&}}R0;BI0CJ@"
-            ">LDIK*x6RIBU;qGP3v0g"),
-    "STRAUCH_KLEIN_2X": (26, 18, "00d26a0084631c1c1c",
-            "c-muNU{0Cjsj`d#2qaa2tSJY8tdk(tq!|nhW}Z+M<0J?xn1Kh%@=8d7vOIm@EDaUBEEhN{1q"
-            "&+!&f*n<nasGvQ&nY>$E2VH2D3??+ivHo%w_-p{u4M;"),
-    "GRAS_2X": (26, 18, "00d26a0084631c1c1c",
-            "c-muNVBp<$JAnZVQYLx%z*wH14Il=y$|O%s0}x9R$Wm2<v%q2}H70q1#n?Q7ER`h(Agn-@Ni"
-            "!H2j679^fUL<tRv?%)gMo2UCy2FZGL)q%6wJT_VgXT50?!nnj!vLK2`Mm^4}#?hv=xjz02>)"
-            "9?E"),
-    "STEGO_SPRITE_1": (54, 38, "090400f197005a3002ba4b08eb8c03faa000cc6b06",
-            "c-muN7zH>$0~Rq>OhF+AJpl~C9gam#3<_v^j{yZ4ThIl)CwZJk7d&xylcx--ASdfj)oY$PPZ"
-            "%7K1Y^`+t9qThbcUG&AvP&?s%om&sY!Qd!UY-i|G%B7{nYDx&?kSmAai}~)^D$EJuAP?zj^{"
-            "DD0M(;QqXHH&&;n=RcEk3#F##vnKj8%HPut|Q}B}A29OXCn-qR`+ewvGUZ<u`)z<w05ftBcJ"
-            "MDI6?j+BUNxyT$Vj37hg6#kQfAY+(zjm`~(*6I}PBuA%gT+&267xx;-0kxxEtyoiecKsWSaF"
-            "}+;i)ozs_G`rN<FwBr{oR?2Ek2wMhrZ6bA6yuz^OA082Gn!CowRX-OhmuGOA1f3IYuWlN2Wb"
-            "06#}*oB"),
-    "STEGO_SPRITE_2": (54, 38, "070300f29700492701d5650af9a000a14505e78a02",
-            "c-muN7zGRr4HzN<46G9{1cey#jW7hCIo@`2P(c-APjjqJay)}-ta_T??VNKMf>E<G=b;L6sC"
-            "%mK^AtPN;DIC<ssB?c{-pSurke;criXerl{`I#b~bN>i>XYy@>Tnh_xYfGvIxQ4?Nh#LDtVt"
-            "2nv`z{6Y~taUDFu})UGwj^&vC_nEvyJOr031<r%3pY02tTNC=3(V!blyud0&Q%2#nEQ_ev`z"
-            "&>1c)!MDvzr6e=O<uBO8$|HSq`&q5U#d*<s+u(Ec97R54i=!`@7!&lJnfcD@&=;++rFJC%mE"
-            "6T-Ok<Qc<S-m9ako;nB;l?&&LX&1B5(P8W^u{x}ADudd~C?)!QF)puxgey3JFyWxeX&4#xM7"
-            "Z^8tX%@|nv)~n}sFo@@Fhej5o$}|RsNzp2kJQ&z+=fYx81;}9XRG9?wwaNq%(ggrSJc5z"),
+    "TREX_SPRITE": (90, 45, "060806464c497f82795d625d3e4242303736505752",
+            "c-noGZ%9*76u|FN1ED0#C{j}7%1F^k^kq|<kl@|~2j-ukbYcd%*r?G=37OCrm(ZX4s0ERhxD"
+            "QjdGT77Sr2L@J5+=x&#Y5`DXt<%MOLD{QwzsD3Z7=VKcev;N-Z}T2bI$=FaS32QICx!ujH(X"
+            "=x;<KI_8=g`A@ND`+j&k75fHJmXc1%V>EyY}6-HCYy6@73R(1GkDsf({BIn;lB{nUs>T!4@>"
+            "3kAu`%IU2C;)Qn7&YC5{qMQqWY7>P8n*On1wiOqu}(8Me2;6QthaE?w2R6tvw{)(EvsE^G52"
+            "x<KG{gBClS$Un|olPTu9DnZ2C`0kun;Yg~F;y)fiFaZi1HOvNv2ew1<plficR*LpG(m>F$_a"
+            "W#SSJX&a-ad@~qBjJ@(2BwsQ9;1KK9uZR%d@G66@u*e&!NAhu70f)#n!|2y7mDd{$=a$GIG{"
+            "EO`Jf%51ik-&cAU23Xk@2P}p3<bb0>Mh`kiO~(Z5D-EI(UreHkCR4#U)e=1JU~iGgAq{0xm{"
+            "+VWbu--%9)#@;pbkqH0TDNYZdqbR6kCfwdH*L{#;mS4h$>GGb}dd+HX8li#CXDOqs9A)<2FX"
+            "{~cql8)uUV;tbZ;0do=<n<|_f4kc)+9e%J0Y{>vQ~8aCs&8<*nSkUdHSIFC>ZPQ){2!1_f0-"
+            "lJ3tn0%F&uK6E7TODLdr-&kssZkD7<I@88(|34x7yBh=42IR1m)20}gB2LH4g|khad$LZs8h"
+            "lv&HFnHT%%5=Ipb(cD+rZ+cLT<!_wnYb{Uqy`%#WV9AjdwFlKdi)Z4**k)q5PL{v+(056z2#"
+            ">~fnzqE0SlNCpA=j!kiqKy5kA6-h%2^v}s8yChOPk~V1$5#wNRO#di408Ug<IoBB$1Q~ua^t"
+            "}P)Ra9@!!6uR9M3jz^Uts@0s!xqVzV~%+87UK8H>ww56;KFlF9rNi9s8MtxWNIRwZW<q{RY8"
+            ")9;5;y<HKaK;`>k-#~?e-870#=4CV&&zm;BO5!hs;2D@74zHZz}t6NdHQ3xk$*C0LL^HZukr"
+            "N<+G<qB"),
+    "TRICERATOPS_SPRITE": (82, 38, "8576577b6b526d5e479b91764f44337c7455120d07",
+            "c-no_QAiVU90&0K)QU8sPN@hb9RJ%u=bI?2z#bOsZtTKVf?FdRiM!kla_usZTn|w*koYf!sj"
+            "C=bJ!qlMJCg+x4%tH^#Af<0TBk@v1A7R1DD9SzTb}+O@AJR^eSg3E{Q=0VB_G&fm73q~pm~?"
+            "s=R5EbntXL?`<G{|v6`vv`9yss%w$`Bh~0S0zC+ggUTFdV{{uvky0rLT6$j7Tg}I5mI6*=L`"
+            "+MWKEr&;<X<`0xo&g&**rdU%t2>&_!NZ)8yi_pghmyq=ra7XOS>06Kof_;;dS9w3h-fFGv;?"
+            "Ks{M?|6ps1V`kU3%!U5r*uw@LhIM-cXR%a|Y6w1YD?HiDb4TpM@sGipz>qqS+Yuca9At11mK"
+            "oZ4N|lMrYF3J#&n;RZxE38UswDqb?Dt#yI}%M6nofh&O*1O+AfEMdBu#PUWM5SUL>z~l0;HO"
+            "ZOkbhD0+sd<yb<HjvK<~Rb2a(;g)O;s~wt<{)`#ycesjX7cc_qfRYlH+xk$>pNPr}Z%NZOVx"
+            "(6`1Sr)%_6GGo{@N3DbiCcJe!vHlo=Qm`nX@ik|GWX@=S3oi-OwR`qEe)&|_M*|RsoELCY6p"
+            "X}u1<V$@J$(;31Z}ng<nRL(l$*_DlhNzd%YB*T?c1}*Nhm={($AotV=}``=2&%ER2Zm|$z!("
+            "<^8LI-h<8bpRzxLInZcQv=R^*HhQzT~?R2?Z$mv&GZ+`?gQ09m42r}0>DuU>AJ%#vMHxG_bA"
+            "3mY6(WUwN0q&+=^?82(jHH%q8;@#rw$igdeLCk6wZx{00@GeqjU%7i$nfLtVlZg+W8$LyzFB"
+            "X0IU5kt&=T|J0MS!a7BcWK>KITg(3UrD0N?il0&)(PR6j*VOg%o+ecRCF~dBd{{PqLr?0d0*"
+            "fKL"),
 }
 
 
@@ -2406,21 +2453,21 @@ def _sprite(name):
 
 
 # ---------------------------------------------------------
-# Dino-Sprites fuer die Kopfzeilen-Animation, je zwei Phasen, eigene
-# Farbpaletten (Neuentwuerfe aus assets/dinos/, Vorlagen: tmp/sprites_png/):
-# Bronto 48 x 48, Triceratops/Stego 54 x 38, T-Rex/Ptera 48 x 36
-# (Anzeige in doppelter Größe, siehe DINO_SCALE unten)
+# Dino-Sprites fuer die Kopfzeilen-Animation, je eine Phase, aus der
+# Asset-Extraktion (assets/extracted/, gepackt mit tools/pack_dino_assets.py):
+# Theropode 90 x 45, Brachio 102 x 50, Diplodocus 153 x 79, Triceratops 82 x 38,
+# Stego 88 x 36, Raptor 50 x 27, Ankylosaurus 59 x 26, Dimetrodon 61 x 26,
+# Ptera 73 x 24 (Anzeige-Skalierung pro Dino, siehe DINO_RUNNERS)
 # ---------------------------------------------------------
-BRONTO_SPRITE_1 = _sprite("BRONTO_SPRITE_1")   # Brontosaurus, Phase 1 (schaut nach links)
-BRONTO_SPRITE_2 = _sprite("BRONTO_SPRITE_2")   # Brontosaurus, Phase 2 (schaut nach links)
-TREX_SPRITE_1 = _sprite("TREX_SPRITE_1")   # T-Rex, Phase 1 (schaut nach links)
-TREX_SPRITE_2 = _sprite("TREX_SPRITE_2")   # T-Rex, Phase 2 (schaut nach links)
-PTERA_SPRITE_1 = _sprite("PTERA_SPRITE_1")   # Pteranodon, Phase 1 (schaut nach links)
-PTERA_SPRITE_2 = _sprite("PTERA_SPRITE_2")   # Pteranodon, Phase 2 (schaut nach links)
-TRICERATOPS_SPRITE_1 = _sprite("TRICERATOPS_SPRITE_1")   # Triceratops, Phase 1 (schaut nach links)
-TRICERATOPS_SPRITE_2 = _sprite("TRICERATOPS_SPRITE_2")   # Triceratops, Phase 2 (schaut nach links)
-STEGO_SPRITE_1 = _sprite("STEGO_SPRITE_1")   # Stegosaurus, Phase 1 (schaut nach links)
-STEGO_SPRITE_2 = _sprite("STEGO_SPRITE_2")   # Stegosaurus, Phase 2 (schaut nach links)
+TREX_SPRITE = _sprite("TREX_SPRITE")   # T-Rex, schaut nach rechts
+RAPTOR_SPRITE = _sprite("RAPTOR_SPRITE")   # Raptor, schaut nach rechts
+TRICERATOPS_SPRITE = _sprite("TRICERATOPS_SPRITE")   # Triceratops, schaut nach links
+STEGO_SPRITE = _sprite("STEGO_SPRITE")   # Stegosaurus, schaut nach links
+ANKYLOSAURUS_SPRITE = _sprite("ANKYLOSAURUS_SPRITE")   # Ankylosaurus, schaut nach links
+DIMETRODON_SPRITE = _sprite("DIMETRODON_SPRITE")   # Dimetrodon, schaut nach links
+BRACHIO_SPRITE = _sprite("BRACHIO_SPRITE")   # Brachiosaurus (gruen), schaut nach rechts
+DIPLODOCUS_SPRITE = _sprite("DIPLODOCUS_SPRITE")   # Diplodocus, schaut nach rechts
+PTERA_SPRITE = _sprite("PTERA_SPRITE")   # Pteranodon, schaut nach links
 
 
 # Anzeige-Overrides fuer klassische Shapes mit der Basis-Palette.
@@ -2489,6 +2536,21 @@ def _scale_pixels(px, factor):
     return out
 
 
+def _scale_sprite(rows, factor):
+    """Index-Sprite per Nearest Neighbour skalieren (auch nicht-ganzzahlig).
+
+    Die unterste Zeile (Fuesse) bleibt immer die unterste Quellzeile,
+    damit alle Fuesse bodenbuendig bleiben.  Die Palette wird mitgenommen.
+    """
+    h, w = len(rows), len(rows[0])
+    nh, nw = max(1, round(h * factor)), max(1, round(w * factor))
+    scaled = [bytes(rows[min(h - 1, y * h // nh)][min(w - 1, x * w // nw)]
+                    for x in range(nw)) for y in range(nh)]
+    if hasattr(rows, "palette"):
+        return _Sprite(tuple(scaled), rows.palette)
+    return scaled
+
+
 def _sprite_png(rows, colors=None):
     """Palettenindex-Sprite -> PNG-Bytes (ein Index = ein Pixel)."""
     palette = _palette_for(rows, colors)
@@ -2496,42 +2558,44 @@ def _sprite_png(rows, colors=None):
                          for v in row] for row in rows])
 
 
-def _dino_spec(name, frames, faces, speed, frame_ms, fly=0):
-    """Einen Dino für die Animation beschreiben (Maße aus den Sprite-Zeilen).
+def _dino_spec(name, sprite, faces, speed, frame_ms, zoom=2.0, fly=0):
+    """Einen Dino für die Animation beschreiben (eine Phase).
 
-    Anzeige in DINO_SCALE-facher Größe (Pixelart, nearest neighbour);
-    die Maße w/h/foot sind entsprechend skaliert, damit Grundlinie,
-    Flughöhe und Randlogik ohne Sonderfälle stimmen.
+    `zoom` skaliert die Zeichnung pro Dino (Nearest Neighbour, unterste
+    Zeile = Fuesse bleibt erhalten); die Groessenverhaeltnisse folgen der
+    Jurassic-Szene-Vorlage (Langhals : Theropode = 2,7 : 1), deshalb
+    laeuft der Theropode mit 1,3 statt 2,0.
     """
     return {
         "name": name,
-        "frames": frames,
+        "frames": (sprite,),     # eine Phase (kein Phasenwechsel)
         "faces": faces,          # Blickrichtung der Zeichnung: "left"/"right"
         "speed": speed,          # Pixel pro Sekunde
-        "frame_ms": frame_ms,    # Dauer einer Animationsphase
-        "fly": fly,              # > 0: Flughöhe über der Grundlinie in Pixel
-        "w": max(len(r) for r in frames[0]) * DINO_SCALE,
-        "h": len(frames[0]) * DINO_SCALE,
-        "foot": max(i for i, r in enumerate(frames[0]) if any(r)) * DINO_SCALE,
+        "frame_ms": frame_ms,
+        "fly": fly,              # > 0: Flughoehe ueber der Grundlinie in Pixel
+        "zoom": zoom,
+        "w": round(len(sprite[0]) * zoom),
+        "h": round(len(sprite) * zoom),
+        "foot": round(max(i for i, r in enumerate(sprite) if any(r)) * zoom),
     }
 
 
-# Reihenfolge = Geschwindigkeit aufsteigend:
-# Bronto < Triceratops < Stego < T-Rex < Ptera
-DINO_SCALE = 2           # Anzeige: Dinos in doppelter Größe (Pixelart)
+# Reihenfolge = Tempo (langsam -> schnell); Groessenverhaeltnis wie in der
+# Jurassic-Szene-Vorlage: Langhals : Theropode = 2,7 : 1 (Theropode 1,3)
 DINO_RUNNERS = (
-    _dino_spec("Brontosaurus", (BRONTO_SPRITE_1, BRONTO_SPRITE_2),
-               "left", speed=11, frame_ms=900),
-    _dino_spec("Triceratops", (TRICERATOPS_SPRITE_1, TRICERATOPS_SPRITE_2),
-               "left", speed=16, frame_ms=780),
-    _dino_spec("Stegosaurus", (STEGO_SPRITE_1, STEGO_SPRITE_2),
-               "left", speed=18, frame_ms=700),
-    _dino_spec("T-Rex", (TREX_SPRITE_1, TREX_SPRITE_2),
-               "left", speed=22, frame_ms=620),
-    _dino_spec("Pteranodon", (PTERA_SPRITE_1, PTERA_SPRITE_2),
-               "left", speed=44, frame_ms=680, fly="canopy"),
+    _dino_spec("Diplodocus", DIPLODOCUS_SPRITE, "right", speed=9, frame_ms=900),
+    _dino_spec("Brachiosaurus", BRACHIO_SPRITE, "right", speed=11, frame_ms=900),
+    _dino_spec("Ankylosaurus", ANKYLOSAURUS_SPRITE, "left", speed=11, frame_ms=900),
+    _dino_spec("Stegosaurus", STEGO_SPRITE, "left", speed=12, frame_ms=900),
+    _dino_spec("Dimetrodon", DIMETRODON_SPRITE, "left", speed=12, frame_ms=900),
+    _dino_spec("Triceratops", TRICERATOPS_SPRITE, "left", speed=13, frame_ms=900),
+    _dino_spec("T-Rex", TREX_SPRITE, "right", speed=16, frame_ms=900, zoom=1.3),
+    _dino_spec("Raptor", RAPTOR_SPRITE, "right", speed=22, frame_ms=900),
+    _dino_spec("Pteranodon", PTERA_SPRITE, "left", speed=40, frame_ms=900,
+               fly="canopy"),
 )
 DINO_H = max(spec["h"] for spec in DINO_RUNNERS)
+
 
 # ---------------------------------------------------------
 # Side-Scroller-Hintergrund: Berge (Unterkante = Grundlinie)
@@ -2694,9 +2758,10 @@ class _DinoRunner:
         self.clock += dt * 1000.0
         if self.clock >= self.spec["frame_ms"]:
             self.clock -= self.spec["frame_ms"]
-            self.frame ^= 1
-            self.canvas.itemconfigure(self.item,
-                                      image=self.photos[self.dir][self.frame])
+            phases = self.photos[self.dir]
+            if len(phases) > 1:          # mehrphasige Figuren wechseln
+                self.frame ^= 1
+                self.canvas.itemconfigure(self.item, image=phases[self.frame])
         self.canvas.coords(self.item, round(self.x), self.top)
 
     def gone(self, scene_w):
@@ -2708,11 +2773,11 @@ class _DinoScene:
 
     Lässt zufällig Dinos von links oder rechts hereinlaufen; sie überqueren
     die Fläche und verschwinden wieder. Jeder Typ kommt höchstens einmal
-    gleichzeitig vor, es dürfen also alle vier Arten parallel unterwegs sein.
-    Tempo: Brontosaurus < Triceratops < T-Rex < Pteranodon, der Pteranodon
-    fliegt oben.
-    Ebenen von hinten nach vorn: Bergkette (langsam), Baumreihe
-    (schneller), Dinos.  Beide Landschaftsbaender laufen nach links.
+    gleichzeitig vor, es dürfen also alle Arten parallel unterwegs sein.
+    Tempo: langsame Riesen zuerst, Raptor und Pteranodon flott;
+    der Pteranodon fliegt oben.
+    Ebenen von hinten nach vorn: Landschaft (langsam), Baumreihe
+    (schneller), Dinos.  Beide Hintergründe laufen nach links.
     """
 
     TICK_MS = 40
@@ -2756,19 +2821,19 @@ class _DinoScene:
         return max(DINO_H, BG_GAP + self._bg_h)
 
     def _build_photos(self):
-        """Beide Phasen jeder Figur in beiden Laufrichtungen vorrendern."""
+        """Beide Laufrichtungen vorrendern (eine Phase pro Dino)."""
         photos = {}
         try:
             for spec in DINO_RUNNERS:
                 natural_right = spec["faces"] == "right"
                 variants = {}
                 for direction in (1, -1):
-                    frames = spec["frames"]
+                    sprite = spec["frames"][0]
                     if (direction == 1) != natural_right:
-                        frames = [_flip_sprite(f) for f in frames]
-                    variants[direction] = tuple(
-                        tk.PhotoImage(data=_sprite_png(f)).zoom(
-                            DINO_SCALE, DINO_SCALE) for f in frames)
+                        sprite = _flip_sprite(sprite)
+                    photo = tk.PhotoImage(data=_sprite_png(
+                        _scale_sprite(sprite, spec["zoom"])))
+                    variants[direction] = (photo,)
                 photos[spec["name"]] = variants
         except tk.TclError:
             print("Hinweis: PNG-Sprites werden von diesem Tk nicht "

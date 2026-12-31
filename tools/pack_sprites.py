@@ -30,17 +30,16 @@ BASE_COLORS = ((0, 210, 106), (0, 132, 99), (28, 28, 28))
 TRANSPARENT = (0, 0, 0, 0)
 
 GROUPS = [
-    ("Dinos (je zwei Phasen)", [
-        ("BRONTO_SPRITE_1", "Brontosaurus, Phase 1 (schaut nach links)"),
-        ("BRONTO_SPRITE_2", "Brontosaurus, Phase 2 (schaut nach links)"),
-        ("TREX_SPRITE_1", "T-Rex, Phase 1 (schaut nach links)"),
-        ("TREX_SPRITE_2", "T-Rex, Phase 2 (schaut nach links)"),
-        ("PTERA_SPRITE_1", "Pteranodon, Phase 1 (schaut nach links)"),
-        ("PTERA_SPRITE_2", "Pteranodon, Phase 2 (schaut nach links)"),
-        ("TRICERATOPS_SPRITE_1", "Triceratops, Phase 1 (schaut nach links)"),
-        ("TRICERATOPS_SPRITE_2", "Triceratops, Phase 2 (schaut nach links)"),
-        ("STEGO_SPRITE_1", "Stegosaurus, Phase 1 (schaut nach links)"),
-        ("STEGO_SPRITE_2", "Stegosaurus, Phase 2 (schaut nach links)"),
+    ("Dinos (eine Phase, aus der Asset-Extraktion)", [
+        ("TREX_SPRITE", "Theropode, dunkel (T-Rex)"),
+        ("RAPTOR_SPRITE", "Raptor (Ornithomimus-artig, laufend)"),
+        ("TRICERATOPS_SPRITE", "Triceratops"),
+        ("STEGO_SPRITE", "Stegosaurus"),
+        ("ANKYLOSAURUS_SPRITE", "Ankylosaurus"),
+        ("DIMETRODON_SPRITE", "Dimetrodon (Rueckensegel)"),
+        ("BRACHIO_SPRITE", "Brachiosaurus (gruen)"),
+        ("DIPLODOCUS_SPRITE", "Diplodocus (gross, langhalsig)"),
+        ("PTERA_SPRITE", "Pteranodon (fliegend)"),
     ]),
     ("Berge (Side-Scroller-Hintergrund, Unterkante = Grundlinie)", [
         ("BERG1_SPRITE", "Bergkette 1"),
