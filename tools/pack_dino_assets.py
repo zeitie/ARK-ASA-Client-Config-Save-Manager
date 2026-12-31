@@ -12,6 +12,7 @@ Die Wasserdinos (Plesiosaurier, Mosasaurus) werden nicht gepackt - die
 Header-Animation hat keine Wasserlinie.
 """
 import os
+import re
 import struct
 import sys
 import zlib
@@ -40,7 +41,7 @@ OLD_DINO_SPRITES = {
     "BRONTO_SPRITE_1", "BRONTO_SPRITE_2", "TREX_SPRITE_1", "TREX_SPRITE_2",
     "PTERA_SPRITE_1", "PTERA_SPRITE_2", "TRICERATOPS_SPRITE_1",
     "TRICERATOPS_SPRITE_2", "STEGO_SPRITE_1", "STEGO_SPRITE_2",
-    "TREX_SPRITE",
+    "TREX_SPRITE", "SPINO_SPRITE",
 }
 
 
@@ -104,9 +105,10 @@ def main():
     combined = dict(sorted({**kept, **new}.items()))
     out = pack_sprites.replace_packed(src, combined)
 
-    # Sprite-Zuweisungen: alte Dino-Zeilen durch neue ersetzen
+    # Sprite-Zuweisungen: alle Dino-Zeilen (alte oder vorige Generation)
+    # durch die aktuellen ersetzen
     lines = out.split("\n")
-    old_assign = {f"{n} = _sprite(\"{n}\")" for n in OLD_DINO_SPRITES}
+    dino_names = {name for _f, name, _faces in DINOS}
     new_assign = {
         "SPINO_SPRITE": "Spinosaurus, schaut nach links",
         "RAPTOR_SPRITE": "Raptor, schaut nach rechts",
@@ -121,8 +123,8 @@ def main():
     out_lines = []
     replaced = False
     for line in lines:
-        stripped = line.split(" = _sprite(")[0].strip()
-        if line.strip() in old_assign or stripped in OLD_DINO_SPRITES:
+        m = re.match(r'^\s*([A-Z_0-9]+)\s*=\s*_sprite\("([A-Z_0-9]+)"\)', line)
+        if m and (m.group(1) in dino_names or m.group(2) in OLD_DINO_SPRITES):
             if not replaced:
                 for name, comment in new_assign.items():
                     out_lines.append(f'{name} = _sprite("{name}")   # {comment}')
@@ -130,7 +132,7 @@ def main():
             continue
         out_lines.append(line)
     if not replaced:
-        raise ValueError("Keine alten Dino-Sprite-Zeilen in ccm.py gefunden")
+        raise ValueError("Keine Dino-Sprite-Zeilen in ccm.py gefunden")
     out = "\n".join(out_lines)
 
     if apply:

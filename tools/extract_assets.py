@@ -28,13 +28,15 @@ DEFAULT_SRC = os.path.join(
 DEFAULT_DST = os.path.join(ROOT, "tmp", "assets_4bit")
 
 ALPHA_DROP = 40          # darunter: Pixel gilt als transparent
+ALPHA_SOLID = 160        # ab hier: Pixel wird opak übernommen; darunter
+                         # transparent (instabile Unmix-Kanten vermeiden)
 AREA_MIN = 6             # kleinere Restflecken werden verworfen
 INSIDE_MARGIN = 3        # Insel nur, wenn so weit im Traeger-BBox innen
 ISLAND_MAX_AREA = 20     # Inseln (Augen/Nasenloecher) hoechstens so gross
 NAMES = {                 # Kennung je Extraktions-Reihenfolge (oben-links zuerst)
     "asset_01": "kaktus_saeule",
     "asset_02": "dino_brachiosaurus_gruen",
-    "asset_03": "dino_trex",
+    "asset_03": "dino_spinosaurus",
     "asset_04": "bluete_orange",
     "asset_05": "dino_plesiosaurier",
     "asset_06": "blumenbeet",
@@ -244,7 +246,9 @@ def unmix_white(px, pixels):
     out = []
     for x, y in pixels:
         r, g, b, a = px[y][x]
-        if a <= ALPHA_DROP:
+        if a <= ALPHA_DROP or a < ALPHA_SOLID:
+            # sehr schwach bzw. instabil (Unmix-Artefakte: schwarze
+            # Umriss-Pixel) - sauber transparent lassen
             continue
         if a < 250:
             f = a / 255.0
@@ -307,6 +311,32 @@ def quantize(pixels, px, origin):
 
 def as_dict(indexed):
     return dict(((x, y), i) for x, y, i in indexed)
+
+
+def strip_dark_outline(d, w, h, palette, max_luma=90):
+    """Fast-schwarze Rand-Pixel transparent machen.
+
+    Unmix-Reste an der Aussenkante (Alpha zwischen ALPHA_SOLID und 250,
+    Unmix-Ergebnis fast schwarz) stehen wie ein schwarzer Umriss.  Die
+    dunkelste Palettenfarbe wird - nur wenn sie fast schwarz ist - an
+    Pixeln mit transparentem Nachbarn auf transparent gesetzt; innere
+    dunkle Details (Augen usw.) bleiben.
+    """
+    if not palette:
+        return d
+    dark_i = min(range(len(palette)), key=lambda k: sum(palette[k]))
+    if sum(palette[dark_i]) >= max_luma:
+        return d
+    idx = dark_i + 1
+
+    def is_dark(x, y):
+        return 0 <= x < w and 0 <= y < h and d.get((x, y), 0) == idx
+
+    for (x, y), v in list(d.items()):
+        if v == idx and any(not is_dark(nx, ny) for nx, ny in
+                            ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1))):
+            d[(x, y)] = 0
+    return d
 
     indexed = [(x, y, nearest((r, g, b)))
                for x, y, (r, g, b, a) in pixels if a > ALPHA_DROP]
@@ -401,10 +431,11 @@ def main():
     for i, (pixels, (x0, y0, x1, y1)) in enumerate(assets, 1):
         aw, ah = x1 - x0 + 1, y1 - y0 + 1
         palette, indexed = quantize(pixels, px, (x0, y0))
+        d = strip_dark_outline(as_dict(indexed), aw, ah, palette)
         name = NAMES.get(f"asset_{i:02d}", f"asset_{i:02d}")
         path = os.path.join(dst, f"{name}.png")
-        write_png4(path, aw, ah, as_dict(indexed), palette)
-        written.append((name, aw, ah, as_dict(indexed), palette))
+        write_png4(path, aw, ah, d, palette)
+        written.append((name, aw, ah, d, palette))
         print(f"  {name}.png  {aw}x{ah}  {len(palette)} Farben")
     sheet = os.path.join(dst, "_kontaktbogen.png")
     contact_sheet(written, sheet)
