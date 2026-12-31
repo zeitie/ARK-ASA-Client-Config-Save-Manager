@@ -2349,6 +2349,22 @@ _PACKED = {
             "^&D{?24(oB1Sw<cV!nvDs)o%Ij1F2FyaXSZO3+MXWCAWMZ&j+%1nL(Ya`*zF4lbfpp7#Kvio"
             "rIVudUkj2_Wg5#s#qpL1Bhww)-Bhbw;=n4Y3FSPu5SyFg;>wZFfgEm0^_EPuM7+vD2l3&Tc8"
             "Co_vxK4(1din{m?`hVqzbm3*~s8LKotGZHq3%S|1KG9smiiVi*"),
+    "SPINO_SPRITE": (90, 45, "060806464c497f82795d625d3e4242303736505752",
+            "c-noGZ%9*76u|FN1ED0#C{j}7%1F^k^kq|<kl@|~2j-ukbYcd%*r?G=37OCrm(ZX4s0ERhxD"
+            "QjdGT77Sr2L@J5+=x&#Y5`DXt<%MOLD{QwzsD3Z7=VKcev;N-Z}T2bI$=FaS32QICx!ujH(X"
+            "=x;<KI_8=g`A@ND`+j&k75fHJmXc1%V>EyY}6-HCYy6@73R(1GkDsf({BIn;lB{nUs>T!4@>"
+            "3kAu`%IU2C;)Qn7&YC5{qMQqWY7>P8n*On1wiOqu}(8Me2;6QthaE?w2R6tvw{)(EvsE^G52"
+            "x<KG{gBClS$Un|olPTu9DnZ2C`0kun;Yg~F;y)fiFaZi1HOvNv2ew1<plficR*LpG(m>F$_a"
+            "W#SSJX&a-ad@~qBjJ@(2BwsQ9;1KK9uZR%d@G66@u*e&!NAhu70f)#n!|2y7mDd{$=a$GIG{"
+            "EO`Jf%51ik-&cAU23Xk@2P}p3<bb0>Mh`kiO~(Z5D-EI(UreHkCR4#U)e=1JU~iGgAq{0xm{"
+            "+VWbu--%9)#@;pbkqH0TDNYZdqbR6kCfwdH*L{#;mS4h$>GGb}dd+HX8li#CXDOqs9A)<2FX"
+            "{~cql8)uUV;tbZ;0do=<n<|_f4kc)+9e%J0Y{>vQ~8aCs&8<*nSkUdHSIFC>ZPQ){2!1_f0-"
+            "lJ3tn0%F&uK6E7TODLdr-&kssZkD7<I@88(|34x7yBh=42IR1m)20}gB2LH4g|khad$LZs8h"
+            "lv&HFnHT%%5=Ipb(cD+rZ+cLT<!_wnYb{Uqy`%#WV9AjdwFlKdi)Z4**k)q5PL{v+(056z2#"
+            ">~fnzqE0SlNCpA=j!kiqKy5kA6-h%2^v}s8yChOPk~V1$5#wNRO#di408Ug<IoBB$1Q~ua^t"
+            "}P)Ra9@!!6uR9M3jz^Uts@0s!xqVzV~%+87UK8H>ww56;KFlF9rNi9s8MtxWNIRwZW<q{RY8"
+            ")9;5;y<HKaK;`>k-#~?e-870#=4CV&&zm;BO5!hs;2D@74zHZz}t6NdHQ3xk$*C0LL^HZukr"
+            "N<+G<qB"),
     "STEGO_SPRITE": (88, 36, "5e61540d0c073e4539515548988a756d6c5e837969",
             "c-nnaZAep57(N>dS?R<H`!f}ln-c_^CW0+e6vB(L{27fxO>~lHA0?JpY(E5Bd2O8wIzwq_{t"
             "U$A>aR^~evC{;LA37Zl7=7PTI<JJ<nHNCkSwozIh^z3d3c}qeb4g(@Hc8e>X5FcgeCb|4^tA"
@@ -2388,22 +2404,6 @@ _PACKED = {
             "c-muNVBlHC00D4D%9I0Wj7$|MBX=8w!K^ZA1}Z~RWl}IIL&{~+WH3WIWy)<Z<D|+YuLP_NHc"
             "ypFo<1PPM4$+maT91x4v=94lG1Fz$6#CnW*9Iqn1L9+K#@rxhN=OA!2@QfEJHAOmB3PJ47{7"
             "b+P5*JK%}M|z+?a^k10S_L+-ZQIm>QC!hu%}<Ocu;P)w="),
-    "TREX_SPRITE": (90, 45, "060806464c497f82795d625d3e4242303736505752",
-            "c-noGZ%9*76u|FN1ED0#C{j}7%1F^k^kq|<kl@|~2j-ukbYcd%*r?G=37OCrm(ZX4s0ERhxD"
-            "QjdGT77Sr2L@J5+=x&#Y5`DXt<%MOLD{QwzsD3Z7=VKcev;N-Z}T2bI$=FaS32QICx!ujH(X"
-            "=x;<KI_8=g`A@ND`+j&k75fHJmXc1%V>EyY}6-HCYy6@73R(1GkDsf({BIn;lB{nUs>T!4@>"
-            "3kAu`%IU2C;)Qn7&YC5{qMQqWY7>P8n*On1wiOqu}(8Me2;6QthaE?w2R6tvw{)(EvsE^G52"
-            "x<KG{gBClS$Un|olPTu9DnZ2C`0kun;Yg~F;y)fiFaZi1HOvNv2ew1<plficR*LpG(m>F$_a"
-            "W#SSJX&a-ad@~qBjJ@(2BwsQ9;1KK9uZR%d@G66@u*e&!NAhu70f)#n!|2y7mDd{$=a$GIG{"
-            "EO`Jf%51ik-&cAU23Xk@2P}p3<bb0>Mh`kiO~(Z5D-EI(UreHkCR4#U)e=1JU~iGgAq{0xm{"
-            "+VWbu--%9)#@;pbkqH0TDNYZdqbR6kCfwdH*L{#;mS4h$>GGb}dd+HX8li#CXDOqs9A)<2FX"
-            "{~cql8)uUV;tbZ;0do=<n<|_f4kc)+9e%J0Y{>vQ~8aCs&8<*nSkUdHSIFC>ZPQ){2!1_f0-"
-            "lJ3tn0%F&uK6E7TODLdr-&kssZkD7<I@88(|34x7yBh=42IR1m)20}gB2LH4g|khad$LZs8h"
-            "lv&HFnHT%%5=Ipb(cD+rZ+cLT<!_wnYb{Uqy`%#WV9AjdwFlKdi)Z4**k)q5PL{v+(056z2#"
-            ">~fnzqE0SlNCpA=j!kiqKy5kA6-h%2^v}s8yChOPk~V1$5#wNRO#di408Ug<IoBB$1Q~ua^t"
-            "}P)Ra9@!!6uR9M3jz^Uts@0s!xqVzV~%+87UK8H>ww56;KFlF9rNi9s8MtxWNIRwZW<q{RY8"
-            ")9;5;y<HKaK;`>k-#~?e-870#=4CV&&zm;BO5!hs;2D@74zHZz}t6NdHQ3xk$*C0LL^HZukr"
-            "N<+G<qB"),
     "TRICERATOPS_SPRITE": (82, 38, "8576577b6b526d5e479b91764f44337c7455120d07",
             "c-no_QAiVU90&0K)QU8sPN@hb9RJ%u=bI?2z#bOsZtTKVf?FdRiM!kla_usZTn|w*koYf!sj"
             "C=bJ!qlMJCg+x4%tH^#Af<0TBk@v1A7R1DD9SzTb}+O@AJR^eSg3E{Q=0VB_G&fm73q~pm~?"
@@ -2463,7 +2463,15 @@ def _sprite(name):
 # Stego 88 x 36, Raptor 50 x 27, Ankylosaurus 59 x 26, Dimetrodon 61 x 26,
 # Ptera 73 x 24 (Anzeige-Skalierung pro Dino, siehe DINO_RUNNERS)
 # ---------------------------------------------------------
-TREX_SPRITE = _sprite("TREX_SPRITE")   # T-Rex, schaut nach rechts
+SPINO_SPRITE = _sprite("SPINO_SPRITE")   # Spinosaurus, schaut nach links
+RAPTOR_SPRITE = _sprite("RAPTOR_SPRITE")   # Raptor, schaut nach rechts
+TRICERATOPS_SPRITE = _sprite("TRICERATOPS_SPRITE")   # Triceratops, schaut nach links
+STEGO_SPRITE = _sprite("STEGO_SPRITE")   # Stegosaurus, schaut nach links
+ANKYLOSAURUS_SPRITE = _sprite("ANKYLOSAURUS_SPRITE")   # Ankylosaurus, schaut nach links
+DIMETRODON_SPRITE = _sprite("DIMETRODON_SPRITE")   # Dimetrodon, schaut nach links
+BRACHIO_SPRITE = _sprite("BRACHIO_SPRITE")   # Brachiosaurus (gruen), schaut nach rechts
+DIPLODOCUS_SPRITE = _sprite("DIPLODOCUS_SPRITE")   # Diplodocus, schaut nach rechts
+PTERA_SPRITE = _sprite("PTERA_SPRITE")   # Pteranodon, schaut nach links
 RAPTOR_SPRITE = _sprite("RAPTOR_SPRITE")   # Raptor, schaut nach rechts
 TRICERATOPS_SPRITE = _sprite("TRICERATOPS_SPRITE")   # Triceratops, schaut nach links
 STEGO_SPRITE = _sprite("STEGO_SPRITE")   # Stegosaurus, schaut nach links
@@ -2529,6 +2537,54 @@ def _flip_sprite(rows):
     return flipped
 
 
+def _shift_row(row, shift):
+    """Index-Zeile horizontal um shift verschieben (leere Indizes auffüllen)."""
+    if shift == 0:
+        return row
+    w = len(row)
+    out = bytearray(w)
+    for x in range(w):
+        nx = x + shift
+        if 0 <= nx < w:
+            out[nx] = row[x]
+    return bytes(out)
+
+
+def _walk_phases(sprite, faces, fly=0):
+    """Zwei Lauf-Phasen aus einer Einzelzeichnung synthetisieren.
+
+    Land-Dinos: die untere Beinzone (untere ~18 % der Höhe) wird in
+    Blickrichtung geschert - Phase 1 nach hinten, Phase 2 nach vorn,
+    am Körperansatz ohne Sprung.  Fliegende: die Zeichnung pendelt
+    2px hoch/runter (Flügelschlag).  Beide Phasen behalten die Palette.
+    """
+    h, w = len(sprite), len(sprite[0])
+    if fly:
+        pad0 = [bytes(w) for _ in range(2)]
+        body = list(sprite[:h - 2])
+        up = tuple(body + pad0)                      # 2px hoch
+        down = tuple(pad0 + list(sprite[2:]))        # 2px runter
+        phases = (up, down)
+    else:
+        leg_top = h - max(4, round(h * 0.18))
+        dirn = -1 if faces == "left" else 1          # vorn in Blickrichtung
+        span = max(1, h - 1 - leg_top)
+        phases = []
+        for phase in (-1, 1):                        # hinten / vorn
+            rows = []
+            for y in range(h):
+                row = sprite[y]
+                if y >= leg_top:
+                    k = (y - leg_top) / span
+                    row = _shift_row(row, round(dirn * phase * 2 * k))
+                rows.append(row)
+            phases.append(tuple(rows))
+        phases = tuple(phases)
+    if hasattr(sprite, "palette"):
+        return tuple(_Sprite(p, sprite.palette) for p in phases)
+    return phases
+
+
 def _scale_pixels(px, factor):
     """RGBA-Matrix ganzzahlig vergroessern (Nearest Neighbour)."""
     if factor <= 1:
@@ -2585,17 +2641,19 @@ def _dino_spec(name, sprite, faces, speed, frame_ms, zoom=1.25, fly=0):
 
 
 # Reihenfolge = Tempo (langsam -> schnell); Groessenverhaeltnis wie in der
-# Jurassic-Szene-Vorlage: Langhals : Theropode = 2,7 : 1 (Theropode 0,8)
+# Jurassic-Szene-Vorlage: Langhals : Theropode = 2,7 : 1 (Theropode 0,8).
+# Zwei Phasen je Dino, aus der Einzelzeichnung synthetisiert (Lauf: Beine
+# geschert, Flug: 1-2px Flattern); frame_ms = Dauer einer Phase.
 DINO_RUNNERS = (
-    _dino_spec("Diplodocus", DIPLODOCUS_SPRITE, "right", speed=9, frame_ms=900),
-    _dino_spec("Brachiosaurus", BRACHIO_SPRITE, "right", speed=11, frame_ms=900),
-    _dino_spec("Ankylosaurus", ANKYLOSAURUS_SPRITE, "left", speed=11, frame_ms=900),
-    _dino_spec("Stegosaurus", STEGO_SPRITE, "left", speed=12, frame_ms=900),
-    _dino_spec("Dimetrodon", DIMETRODON_SPRITE, "left", speed=12, frame_ms=900),
-    _dino_spec("Triceratops", TRICERATOPS_SPRITE, "left", speed=13, frame_ms=900),
-    _dino_spec("T-Rex", TREX_SPRITE, "right", speed=16, frame_ms=900, zoom=0.8),
-    _dino_spec("Raptor", RAPTOR_SPRITE, "right", speed=22, frame_ms=900),
-    _dino_spec("Pteranodon", PTERA_SPRITE, "left", speed=40, frame_ms=900,
+    _dino_spec("Diplodocus", DIPLODOCUS_SPRITE, "right", speed=9, frame_ms=550),
+    _dino_spec("Brachiosaurus", BRACHIO_SPRITE, "right", speed=11, frame_ms=550),
+    _dino_spec("Ankylosaurus", ANKYLOSAURUS_SPRITE, "left", speed=11, frame_ms=550),
+    _dino_spec("Stegosaurus", STEGO_SPRITE, "left", speed=12, frame_ms=500),
+    _dino_spec("Dimetrodon", DIMETRODON_SPRITE, "left", speed=12, frame_ms=500),
+    _dino_spec("Triceratops", TRICERATOPS_SPRITE, "left", speed=13, frame_ms=500),
+    _dino_spec("Spinosaurus", SPINO_SPRITE, "left", speed=16, frame_ms=450, zoom=0.8),
+    _dino_spec("Raptor", RAPTOR_SPRITE, "right", speed=22, frame_ms=400),
+    _dino_spec("Pteranodon", PTERA_SPRITE, "left", speed=40, frame_ms=350,
                fly="canopy"),
 )
 DINO_H = max(spec["h"] for spec in DINO_RUNNERS)
@@ -2825,19 +2883,21 @@ class _DinoScene:
         return max(DINO_H, BG_GAP + self._bg_h)
 
     def _build_photos(self):
-        """Beide Laufrichtungen vorrendern (eine Phase pro Dino)."""
+        """Beide Phasen jeder Figur in beiden Laufrichtungen vorrendern."""
         photos = {}
         try:
             for spec in DINO_RUNNERS:
                 natural_right = spec["faces"] == "right"
                 variants = {}
                 for direction in (1, -1):
-                    sprite = spec["frames"][0]
+                    phases = _walk_phases(spec["frames"][0], spec["faces"],
+                                          spec["fly"])
                     if (direction == 1) != natural_right:
-                        sprite = _flip_sprite(sprite)
-                    photo = tk.PhotoImage(data=_sprite_png(
-                        _scale_sprite(sprite, spec["zoom"])))
-                    variants[direction] = (photo,)
+                        phases = tuple(_flip_sprite(p) for p in phases)
+                    variants[direction] = tuple(
+                        tk.PhotoImage(data=_sprite_png(
+                            _scale_sprite(p, spec["zoom"])))
+                        for p in phases)
                 photos[spec["name"]] = variants
         except tk.TclError:
             print("Hinweis: PNG-Sprites werden von diesem Tk nicht "

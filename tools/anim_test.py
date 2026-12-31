@@ -260,7 +260,9 @@ class TestScene:
         for band in self._bands:
             band.setdefault("fac", 1.0)   # Tempo-Regler
 
-        self._build_photos()
+        photos_all = self._build_photos()   # ccm.py: {name: {direction: Phasen}}
+        for spec in self.specs:
+            spec["photos"] = photos_all.get(spec["name"], {})
         self.canvas.bind("<Configure>", self._on_resize)
         self._draw_ground()
         self._layout_bg()
@@ -270,19 +272,7 @@ class TestScene:
         self._tick()
 
     # -- Vorbereitung -------------------------------------------------
-    def _build_photos(self):
-        """Jede Spezies in beiden Richtungen vorrendern (eine Phase)."""
-        for spec in self.specs:
-            variants = {}
-            for direction in (1, -1):
-                sprite = spec["frames"][0]
-                natural_right = spec["faces"] == "right"
-                if (direction == 1) != natural_right:
-                    sprite = NS["_flip_sprite"](sprite)
-                photo = tk.PhotoImage(data=NS["_sprite_png"](
-                    NS["_scale_sprite"](sprite, spec["zoom"])))
-                variants[direction] = (photo,)
-            spec["photos"] = variants
+    # _build_photos kommt aus ccm.py (gebunden, s. u.)
 
     # -- Layout -------------------------------------------------------
     def _band_top(self, band):
@@ -470,7 +460,8 @@ class TestScene:
 # (_build_bg/_build_tree_band/_refresh_bg/_bg_y werden gebunden,
 # die alten Berg-/Vegetationsbänder der Testumgebung sind entfallen)
 # ---------------------------------------------------------
-for _m in ("_build_bg", "_build_tree_band", "_refresh_bg", "_bg_y", "_fly"):
+for _m in ("_build_bg", "_build_tree_band", "_refresh_bg", "_bg_y", "_fly",
+           "_build_photos"):
     setattr(TestScene, _m, getattr(NS["_DinoScene"], _m))
 
 
@@ -509,17 +500,19 @@ class AnimTestApp:
     # -- Frame-Vorschau (visuelle Shape-Kontrolle) --------------------
     def _build_preview(self):
         box = tk.LabelFrame(self.root, bg=BG, fg=MUTED,
-                            text=" Frame-Vorschau (Anzeige-Skalierung aus ccm.py) ")
+                            text=" Frame-Vorschau (2 Phasen, Anzeige-Skalierung aus ccm.py) ")
         box.pack(fill="x", padx=14, pady=(2, 4))
         row = tk.Frame(box, bg=BG)
         row.pack(anchor="w", padx=8, pady=4)
         for spec in self.specs:
             cell = tk.Frame(row, bg=BG)
             cell.pack(side="left", padx=6)
-            photo = tk.PhotoImage(data=NS["_sprite_png"](
-                NS["_scale_sprite"](spec["frames"][0], spec["zoom"])))
-            self._preview_photos.append(photo)
-            tk.Label(cell, image=photo, bg=BG).pack(side="left", padx=2)
+            for phase in NS["_walk_phases"](spec["frames"][0],
+                                            spec["faces"], spec["fly"]):
+                photo = tk.PhotoImage(data=NS["_sprite_png"](
+                    NS["_scale_sprite"](phase, spec["zoom"])))
+                self._preview_photos.append(photo)
+                tk.Label(cell, image=photo, bg=BG).pack(side="left", padx=2)
             tk.Label(cell, text=spec["label"], bg=BG, fg=TEXT,
                      font=("Helvetica", 9, "bold")).pack()
             tk.Label(cell, text=f"{spec['speed']:.0f} px/s · "

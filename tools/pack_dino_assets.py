@@ -25,7 +25,7 @@ SRC_DIR = os.path.join(ROOT, "assets", "extracted")
 
 # Asset -> Sprite-Name + Blickrichtung der Zeichnung
 DINOS = [
-    ("dino_trex.png", "TREX_SPRITE", "right"),
+    ("dino_spinosaurus.png", "SPINO_SPRITE", "left"),
     ("dino_raptor.png", "RAPTOR_SPRITE", "right"),
     ("dino_triceratops.png", "TRICERATOPS_SPRITE", "left"),
     ("dino_stegosaurus.png", "STEGO_SPRITE", "left"),
@@ -40,6 +40,7 @@ OLD_DINO_SPRITES = {
     "BRONTO_SPRITE_1", "BRONTO_SPRITE_2", "TREX_SPRITE_1", "TREX_SPRITE_2",
     "PTERA_SPRITE_1", "PTERA_SPRITE_2", "TRICERATOPS_SPRITE_1",
     "TRICERATOPS_SPRITE_2", "STEGO_SPRITE_1", "STEGO_SPRITE_2",
+    "TREX_SPRITE",
 }
 
 
@@ -107,7 +108,7 @@ def main():
     lines = out.split("\n")
     old_assign = {f"{n} = _sprite(\"{n}\")" for n in OLD_DINO_SPRITES}
     new_assign = {
-        "TREX_SPRITE": "T-Rex, schaut nach rechts",
+        "SPINO_SPRITE": "Spinosaurus, schaut nach links",
         "RAPTOR_SPRITE": "Raptor, schaut nach rechts",
         "TRICERATOPS_SPRITE": "Triceratops, schaut nach links",
         "STEGO_SPRITE": "Stegosaurus, schaut nach links",
