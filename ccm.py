@@ -1106,8 +1106,30 @@ def _scale_to_width(px, width):
     """
     h, w = len(px), len(px[0])
     nh = max(1, round(h * width / w))
-    return [[px[y * h // nh][x * w // width] for x in range(width)]
+    return [[px[y * h // nh][round(x * w / width) % w] for x in range(width)]
             for y in range(nh)]
+
+
+def _make_seamless(px, blend):
+    """Kachel durch Kreuzblende am Nahtbereich nahtlos machen.
+
+    Die letzten `blend` Spalten des Quellbilds werden mit den jeweils
+    `blend` Spalten weiter links ueberblendet; die rechte Kante des
+    Ergebnisses geht dadurch direkt in die linke ueber (benachbarte
+    Spalten des Quelldatums treffen aufeinander).
+    """
+    w = len(px[0])
+    if blend <= 0 or 2 * blend >= w:
+        return px
+    w2 = w - blend
+    out = []
+    for row in px:
+        new = list(row[:w2])
+        for u in range(blend):
+            x = w2 - blend + u
+            new[x] = _lerp_px(row[x], row[x + blend], (u + 1) / blend)
+        out.append(new)
+    return out
 
 
 def _hex(color):
@@ -2608,20 +2630,26 @@ SCENE_H = max(DINO_H, TREE_LIFT + TREE_H, TREE_BACK_LIFT + TREE_BACK_H,
               TREE_FRONT_LIFT + TREE_FRONT_H, BG_GAP + BERG_H)
 
 # ---------------------------------------------------------
-# Versuchsaufbau: Landschaftsbild statt Bergen/Vegetation.  Das Bild wird
-# auf die Breite der Animationsflaeche skaliert und so eingesetzt, dass sein
-# gruener Grasstreifen die Dinos traegt; was oben bzw. unten uebersteht,
-# wird abgeschnitten (Canvas-Abschneidekante bzw. Grundlinie).
+# Versuchsaufbau: Landschaftsbild statt Bergen/Vegetation.  Die Kachel
+# wird per Ueberblendung nahtlos gemacht und per Nearest Neighbour so
+# skaliert, dass die Bergkette die Flaeche zwischen Oberkante und
+# Grundlinie fuellt; vom Quellhimmel bleibt nur ein schmaler Streifen
+# oben sichtbar, der Gruenstreifen traegt die Dinos.  Was unten
+# uebersteht (Erdrand), schneidet das Canvas ab.
 # ---------------------------------------------------------
 LANDSCAPE_ORIG_W = 612      # Breite der Quelldatei
 LANDSCAPE_ORIG_H = 270      # Hoehe der Quelldatei
 LANDSCAPE_GRASS_TOP = 246   # oberste Zeile des gruenen Grasbands im Quellbild
 LANDSCAPE_SINK = 2          # Fuesse stehen so viele (Quell-)Pixel im Gras
-LANDSCAPE_PX = None
+LANDSCAPE_SKY_CROP = 80     # so viele Quellzeilen Himmel fallen oben weg
+LANDSCAPE_TOP_GAP = 3       # Bild ragt so weit oben ueber die Kante
+LANDSCAPE_SEAM = 60         # Breite der Ueberblendnaht (Quellspalten)
 try:
-    LANDSCAPE_PX = _load_png_px(os.path.join(
+    _land_px = _load_png_px(os.path.join(
         os.path.dirname(os.path.abspath(__file__)),
         "assets", "landschaft_endlos.png"))
+    _land_px = _make_seamless(_land_px, LANDSCAPE_SEAM)
+    LANDSCAPE_PX = _land_px[LANDSCAPE_SKY_CROP:]
 except (OSError, ValueError, zlib.error, struct.error):
     LANDSCAPE_PX = None    # Datei fehlt oder unlesbar: Szene ohne Hintergrund
 
@@ -2691,7 +2719,8 @@ class _DinoScene:
         self._line = None
         self._bg_items = []
         self._bg_x = 0.0
-        self._bg_photos, self._bg_w, self._bg_h = self._build_bg()
+        self._bg_built = None         # (Flaechenbreite, Grundlinie) des Aufbaus
+        self._refresh_bg()
         self._bg_k = -1               # aktuell gezeigtes Zwischenbild
         self._bands = []              # Versuch: Vegetationsreihen entfernt
         self.spawn_clock = 250        # erster Dino kommt gleich
@@ -2735,14 +2764,23 @@ class _DinoScene:
         return photos
 
     def _build_bg(self):
-        """Landschaftsbild auf Flaechenbreite skalieren + Zwischenbilder.
+        """Landschaftskachel fuer die Flaeche aufbereiten + Zwischenbilder.
 
-        Das Quellbild ist eine Periode des endlos laufenden Hintergrunds;
-        die Skalierung mappt horizontal zyklisch, bleibt also nahtlos.
+        Der Massstab richtet sich nach der Hoehe: die Bergkette fuellt die
+        Flaeche zwischen Oberkante und Grundlinie, der Quellhimmel ist bis
+        auf einen schmalen Streifen abgeschnitten.  Horizontal wird zyklisch
+        skaliert - die Kachel ist durch die Ueberblendnaht nahtlos.
+
+        Setzt neben den drei Rueckgabewerten auch self._bg_s (Massstab).
         """
         if not LANDSCAPE_PX:
             return [], 0, 0
-        px = _scale_to_width(LANDSCAPE_PX, self.w)
+        band = (LANDSCAPE_GRASS_TOP - LANDSCAPE_SKY_CROP
+                + LANDSCAPE_SINK)
+        s = (self.ground_y + LANDSCAPE_TOP_GAP) / band
+        self._bg_s = s
+        px = _scale_to_width(LANDSCAPE_PX,
+                             max(8, round(len(LANDSCAPE_PX[0]) * s)))
         try:
             photos = [tk.PhotoImage(data=_png_pixels(
                 _shift_columns(px, k / self.BG_SUBSTEPS)))
@@ -2753,13 +2791,13 @@ class _DinoScene:
 
     @property
     def _bg_y(self):
-        """Oberkante des Landschaftsbilds: das gruene Grasband liegt
-        LANDSCAPE_SINK (Quell-)Pixel unter der Grundlinie - die Dinos
-        laufen im Gras.  Was oben bzw. unten uebersteht, schneidet das
-        Canvas ab (Himmel bzw. Erdrand)."""
-        f = self.w / LANDSCAPE_ORIG_W
+        """Oberkante des Landschaftsbilds: das Grasband liegt LANDSCAPE_SINK
+        (Quell-)Pixel unter der Grundlinie - die Dinos laufen im Gras.
+        Da der Massstab an der Flaechenhoehe haengt, ist das genau der
+        Betrag, mit dem das Bild oben uebersteht (LANDSCAPE_TOP_GAP)."""
         return (self.ground_y
-                - round((LANDSCAPE_GRASS_TOP + LANDSCAPE_SINK) * f))
+                - round((LANDSCAPE_GRASS_TOP - LANDSCAPE_SKY_CROP
+                         + LANDSCAPE_SINK) * self._bg_s))
 
     def _layout_bg(self):
         """Panorama so oft kacheln, dass die Flaeche lueckenlos gefuellt ist."""
@@ -2885,6 +2923,7 @@ class _DinoScene:
     def set_ground(self, y):
         """Grundlinie im Canvas setzen (z. B. auf die Unterkante der Unterzeile)."""
         self.ground_y = int(y)
+        self._refresh_bg()
         self._draw_ground()
         self._layout_bg()
         self._layout_bands()
@@ -2892,10 +2931,21 @@ class _DinoScene:
             r.top = self._top_for(r.spec)
             self.canvas.coords(r.item, round(r.x), r.top)
 
+    def _refresh_bg(self):
+        """Landschaft neu aufbauen, wenn Flaeche/Grundlinie sich veraendert haben.
+
+        Der Massstab des Landschaftsbilds haengt an der Flaechenhoehe
+        (Grundlinie), nicht an der Breite - deshalb der Vergleich ueber
+        beide Werte.
+        """
+        key = (self.w, self.ground_y)
+        if LANDSCAPE_PX and self._bg_built != key:
+            self._bg_photos, self._bg_w, self._bg_h = self._build_bg()
+            self._bg_built = key
+
     def _on_resize(self, event):
         self.w = max(40, event.width)
-        if LANDSCAPE_PX and self._bg_w != self.w:
-            self._bg_photos, self._bg_w, self._bg_h = self._build_bg()
+        self._refresh_bg()
         self._draw_ground()
         self._layout_bg()
         self._layout_bands()
