@@ -1166,6 +1166,9 @@ def _build_icon(kind, color):
     elif kind == "stop":
         cv.rrect(5, 5, 18, 18, 3, c)
         cv.rect(9, 9, 14, 14, bg)
+    elif kind == "info":
+        cv.circle(12, 6, 2, c)
+        cv.rrect(9, 10, 15, 19, 2, c)
     return _png_bytes(cv)
 
 
@@ -1219,6 +1222,7 @@ try:
         "folder": tk.PhotoImage(data=_build_icon("folder", ACCENT)),
         "restore": tk.PhotoImage(data=_build_icon("restore", ACCENT)),
         "copy": tk.PhotoImage(data=_build_icon("copy", ACCENT)),
+        "info": tk.PhotoImage(data=_build_icon("info", ACCENT)),
         "play": tk.PhotoImage(data=_build_icon("play", ACCENT)),
         "stop": tk.PhotoImage(data=_build_icon("stop", DANGER)),
     }
@@ -2558,13 +2562,13 @@ def _sprite_png(rows, colors=None):
                          for v in row] for row in rows])
 
 
-def _dino_spec(name, sprite, faces, speed, frame_ms, zoom=2.0, fly=0):
+def _dino_spec(name, sprite, faces, speed, frame_ms, zoom=1.25, fly=0):
     """Einen Dino für die Animation beschreiben (eine Phase).
 
     `zoom` skaliert die Zeichnung pro Dino (Nearest Neighbour, unterste
     Zeile = Fuesse bleibt erhalten); die Groessenverhaeltnisse folgen der
     Jurassic-Szene-Vorlage (Langhals : Theropode = 2,7 : 1), deshalb
-    laeuft der Theropode mit 1,3 statt 2,0.
+    laeuft der Theropode mit 0,8 statt 1,25.
     """
     return {
         "name": name,
@@ -2581,7 +2585,7 @@ def _dino_spec(name, sprite, faces, speed, frame_ms, zoom=2.0, fly=0):
 
 
 # Reihenfolge = Tempo (langsam -> schnell); Groessenverhaeltnis wie in der
-# Jurassic-Szene-Vorlage: Langhals : Theropode = 2,7 : 1 (Theropode 1,3)
+# Jurassic-Szene-Vorlage: Langhals : Theropode = 2,7 : 1 (Theropode 0,8)
 DINO_RUNNERS = (
     _dino_spec("Diplodocus", DIPLODOCUS_SPRITE, "right", speed=9, frame_ms=900),
     _dino_spec("Brachiosaurus", BRACHIO_SPRITE, "right", speed=11, frame_ms=900),
@@ -2589,7 +2593,7 @@ DINO_RUNNERS = (
     _dino_spec("Stegosaurus", STEGO_SPRITE, "left", speed=12, frame_ms=900),
     _dino_spec("Dimetrodon", DIMETRODON_SPRITE, "left", speed=12, frame_ms=900),
     _dino_spec("Triceratops", TRICERATOPS_SPRITE, "left", speed=13, frame_ms=900),
-    _dino_spec("T-Rex", TREX_SPRITE, "right", speed=16, frame_ms=900, zoom=1.3),
+    _dino_spec("T-Rex", TREX_SPRITE, "right", speed=16, frame_ms=900, zoom=0.8),
     _dino_spec("Raptor", RAPTOR_SPRITE, "right", speed=22, frame_ms=900),
     _dino_spec("Pteranodon", PTERA_SPRITE, "left", speed=40, frame_ms=900,
                fly="canopy"),
@@ -3105,15 +3109,15 @@ class _DinoScene:
 # Header
 # ---------------------------------------------------------
 header = tk.Frame(root, bg=BG)
-header.pack(fill="x", padx=18, pady=(16, 8))
+header.pack(fill="x", padx=18, pady=(12, 6))
 tk.Label(header, text="🦖", bg=BG, fg=TEXT,
          font=(F(18))).pack(side="left", anchor="s")
 title_box = tk.Frame(header, bg=BG)
 title_box.pack(side="left", anchor="s", padx=(10, 14))
 #                                        ~16 px bis zur Animation
 ttk.Label(title_box, text="ARK ASA", style="Header.TLabel").pack(anchor="w")
-sub_label = ttk.Label(title_box, text="Client Configuration Manager (CCM)",
-                      style="Sub.TLabel")
+sub_label = ttk.Label(title_box, text="Client Configuration\nManager (CCM)",
+                      style="Sub.TLabel", justify="left")
 sub_label.pack(anchor="w")
 ttk.Label(header, text="v1.0",
           style="Sub.TLabel").pack(side="right", anchor="s")
@@ -3236,6 +3240,8 @@ btn_info = ttk.Button(
     card2, text="  Backup-Info",
     command=lambda: show_backup_info(
         root, backup_var.get(), SAVES_DIR, BACKUP_INFO_CACHE))
+if ICONS:
+    btn_info.config(image=ICONS["info"], compound="left")
 btn_info.grid(row=2, column=2, sticky="e", padx=(0, 14), pady=(0, 4))
 card2.columnconfigure(0, weight=1)
 card2.columnconfigure(1, weight=1)
