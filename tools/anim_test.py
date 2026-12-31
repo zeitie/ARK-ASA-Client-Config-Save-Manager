@@ -24,6 +24,7 @@ import json
 import os
 import random
 import struct
+import sys
 import tkinter as tk
 import zlib
 from datetime import datetime
@@ -122,13 +123,11 @@ BG_SUBSTEPS = CCM["BG_SUBSTEPS"]
 SPAWN_MIN_MS, SPAWN_MAX_MS = CCM["SPAWN_MIN_MS"], CCM["SPAWN_MAX_MS"]
 TREE_TILE_SPEED = NS["TREE_TILE_SPEED"]
 BG_COLOR = CCM["colors"].get("BG", "#141a17")
-BORDER_COLOR = CCM["colors"].get("BORDER", "#33403a")
-BG, TEXT, MUTED, PANEL = BG_COLOR, "#e6efe8", "#8fa196", "#1d2420"
+
+# --- 4-Bit-Ebenen (fern + Vordergrund) aus den extrahierten Assets ------
+ROOT_ASSETS = CCM_PY.parent / "assets"
 
 
-# ---------------------------------------------------------
-# PNG einlesen (RGBA, 8 Bit, non-interlaced) und Dinos laden
-# ---------------------------------------------------------
 def _decode_png(path):
     data = Path(path).read_bytes()
     if data[:8] != b"\x89PNG\r\n\x1a\n":
@@ -175,6 +174,36 @@ def _decode_png(path):
     return rows
 
 
+
+
+def _load_rgba_tile(path):
+    """Kachel-PNG (8-Bit RGBA) als RGBA-Matrix laden."""
+    return _decode_png(path)
+
+
+def _try_tile(name):
+    path = ROOT_ASSETS / name
+    try:
+        return _load_rgba_tile(path)
+    except (OSError, ValueError):
+        print(f"Hinweis: {name} fehlt - Ebene entfaellt ("
+              f"tools/make_vegetation_tiles.py)", file=sys.stderr)
+        return None
+
+
+# (Kachel, Canvas-Tag, Tempo px/s, lift): fern = zwischen Landschaft und
+# Baumreihe, Vordergrund = vor den Dinos, Unterkante im Boden
+TILE_FAR = _try_tile("hintergrund_kachel.png")
+TILE_FRONT = _try_tile("vordergrund_kachel.png")
+TILE_FAR_SPEED = 4.2       # zwischen Landschaft (3) und Baumreihe (5.8)
+TILE_FRONT_SPEED = 9.0     # naeher als die Dinos -> schneller
+BORDER_COLOR = CCM["colors"].get("BORDER", "#33403a")
+BG, TEXT, MUTED, PANEL = BG_COLOR, "#e6efe8", "#8fa196", "#1d2420"
+
+
+# ---------------------------------------------------------
+# PNG einlesen (RGBA, 8 Bit, non-interlaced) und Dinos laden
+# ---------------------------------------------------------
 def _load_dino_specs():
     """Dino-Specs aus ccm.py übernehmen (DINO_RUNNERS, eine Phase je Dino).
 
@@ -256,7 +285,7 @@ class TestScene:
         self._bg_k = -1
         self._bg_built = None
         self._bands = []
-        self._refresh_bg()          # Landschaft + Baumreihe (Logik aus ccm.py)
+        self._refresh_bg()          # Landschaft + Baumreihe + 4-Bit-Ebenen
         for band in self._bands:
             band.setdefault("fac", 1.0)   # Tempo-Regler
 
@@ -275,6 +304,36 @@ class TestScene:
     # _build_photos kommt aus ccm.py (gebunden, s. u.)
 
     # -- Layout -------------------------------------------------------
+    def _refresh_bg(self):
+        """ccm-Landschaft + Baumreihe, dann die beiden 4-Bit-Ebenen anfuegen."""
+        NS["_DinoScene"]._refresh_bg(self)
+        self._refresh_vegetation_layers()
+
+    def _refresh_vegetation_layers(self):
+        """Fern- und Vordergrund-Ebene aus den 4-Bit-Kacheln aufbauen.
+
+        Beide folgen dem Landschafts-Massstab (self._bg_s); die ferne
+        Ebene liegt zwischen Landschaft und Baumreihe, die Vordergrund-
+        Ebene vor den Dinos (Unterkante im Boden, siehe lift).
+        """
+        far, front = [], []
+        for tile, tag, speed, lift in ((TILE_FAR, "bg_far", TILE_FAR_SPEED, 0),
+                                       (TILE_FRONT, "front", TILE_FRONT_SPEED,
+                                        -5)):
+            if not tile or not self._bg_s:
+                continue
+            px = NS["_scale_to_width"](
+                tile, max(8, round(len(tile[0]) * self._bg_s)))
+            try:
+                photo = tk.PhotoImage(data=NS["_png_pixels"](px))
+            except tk.TclError:
+                continue
+            band = {"tag": tag, "photo": photo, "w": len(px[0]), "h": len(px),
+                    "lift": lift, "speed": speed, "fac": 1.0, "x": 0.0,
+                    "items": []}
+            (far if tag == "bg_far" else front).append(band)
+        self._bands = far + self._bands + front
+
     def _band_top(self, band):
         return self.ground_y - band["lift"] + 1 - band["h"]
 
@@ -312,7 +371,7 @@ class TestScene:
 
     def _restack(self):
         self.canvas.tag_lower("bg")
-        self.canvas.tag_raise("trees_back")
+        self.canvas.tag_raise("bg_far")
         self.canvas.tag_raise("trees")
         self.canvas.tag_raise("ground")
         self.canvas.tag_raise("dino")
@@ -460,8 +519,7 @@ class TestScene:
 # (_build_bg/_build_tree_band/_refresh_bg/_bg_y werden gebunden,
 # die alten Berg-/Vegetationsbänder der Testumgebung sind entfallen)
 # ---------------------------------------------------------
-for _m in ("_build_bg", "_build_tree_band", "_refresh_bg", "_bg_y", "_fly",
-           "_build_photos"):
+for _m in ("_build_bg", "_build_tree_band", "_bg_y", "_fly", "_build_photos"):
     setattr(TestScene, _m, getattr(NS["_DinoScene"], _m))
 
 
@@ -472,7 +530,9 @@ class AnimTestApp:
     # (Anzeige, Band-Tag, ccm-Konstante, Basiswert)
     LAYERS = (
         ("Landschaft", None, "BG_SPEED", BG_SPEED),
+        ("Fernbegruenung", "bg_far", "TILE_FAR_SPEED", TILE_FAR_SPEED),
         ("Baumreihe", "trees", "TREE_TILE_SPEED", TREE_TILE_SPEED),
+        ("Vordergrundflora", "front", "TILE_FRONT_SPEED", TILE_FRONT_SPEED),
     )
 
     def __init__(self, root):
@@ -670,9 +730,13 @@ class AnimTestApp:
                 lines.append(f"  {key:<17} = {base:g} → {value:.1f}"
                              f"   ({label}, Klassenattribut in _DinoScene)"
                              f"{mark}")
-            else:
+            elif key == "TREE_TILE_SPEED":
                 lines.append(f"  {key:<17} = {base:g} → {value:.1f}"
                              f"   ({label}){mark}")
+            else:
+                lines.append(f"  {key:<17} = {base:g} → {value:.1f}"
+                             f"   ({label}, nur anim_test — Kachel: "
+                             f"tools/make_vegetation_tiles.py){mark}")
         lines += [
             "",
             "# --- Hinweise ---",
