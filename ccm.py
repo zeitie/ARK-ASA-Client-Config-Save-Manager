@@ -2653,6 +2653,18 @@ try:
 except (OSError, ValueError, zlib.error, struct.error):
     LANDSCAPE_PX = None    # Datei fehlt oder unlesbar: Szene ohne Hintergrund
 
+# Baumkachel (Werkzeug: tools/make_tree_tile.py): kontinuierlicher Mix der
+# 9 Baeume in Quellmassstab des Landschaftsbilds - wird mit demselben
+# Faktor wie die Landschaft skaliert und als eigene Ebene darueber
+# gescrollt (Baumfuesse leicht unter der Grundlinie, im Gras).
+TREE_TILE_SPEED = 5.8      # Pixel pro Sekunde (wie frueher die Baumreihe)
+try:
+    TREE_TILE_PX = _load_png_px(os.path.join(
+        os.path.dirname(os.path.abspath(__file__)),
+        "assets", "baum_kachel.png"))
+except (OSError, ValueError, zlib.error, struct.error):
+    TREE_TILE_PX = None    # Kachel fehlt oder unlesbar: Ebene entfaellt
+
 
 
 class _DinoRunner:
@@ -2720,9 +2732,9 @@ class _DinoScene:
         self._bg_items = []
         self._bg_x = 0.0
         self._bg_built = None         # (Flaechenbreite, Grundlinie) des Aufbaus
-        self._refresh_bg()
         self._bg_k = -1               # aktuell gezeigtes Zwischenbild
-        self._bands = []              # Versuch: Vegetationsreihen entfernt
+        self._bands = []              # Baumreihe (baut _refresh_bg auf)
+        self._refresh_bg()            # baut Hintergrund + Baumreihe auf
         self.spawn_clock = 250        # erster Dino kommt gleich
         self.photos = self._build_photos()
         self.canvas.bind("<Configure>", self._on_resize)
@@ -2942,6 +2954,31 @@ class _DinoScene:
         if LANDSCAPE_PX and self._bg_built != key:
             self._bg_photos, self._bg_w, self._bg_h = self._build_bg()
             self._bg_built = key
+            self._build_tree_band()
+
+    def _build_tree_band(self):
+        """Baumkachel mit dem Massstab der Landschaft skalieren + Ebene setzen.
+
+        Gleicher Faktor wie das Landschaftsbild (self._bg_s): die Baeume
+        erscheinen genau so hoch wie die Baeume im Landschaftsbild.  Die
+        Ebene laeuft schneller als die Landschaft und langsamer als die
+        Dinos (Tiefe); die Baumfuesse stehen lift=0, also 1 Pixel unter
+        der Grundlinie, im Gras.
+        """
+        if not TREE_TILE_PX or not LANDSCAPE_PX:
+            self._bands = []
+            return
+        tile = _scale_to_width(
+            TREE_TILE_PX,
+            max(8, round(len(TREE_TILE_PX[0]) * self._bg_s)))
+        try:
+            photo = tk.PhotoImage(data=_png_pixels(tile))
+        except tk.TclError:
+            self._bands = []
+            return
+        self._bands = [{"tag": "trees", "photo": photo,
+                        "w": len(tile[0]), "h": len(tile), "lift": 0,
+                        "speed": TREE_TILE_SPEED, "x": 0.0, "items": []}]
 
     def _on_resize(self, event):
         self.w = max(40, event.width)
