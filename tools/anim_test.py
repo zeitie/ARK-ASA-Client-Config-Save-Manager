@@ -21,6 +21,7 @@ Teststand immer genau das zeigt, was die App zeigt.
 import ast
 import base64
 import json
+import math
 import os
 import random
 import struct
@@ -96,7 +97,7 @@ def _load_ccm_anim():
             + "".join(lines[segment.lineno - 1:runner_cls.lineno - 1])
             + "\n" + (scene_cls_src or ""))
     ns = {"zlib": zlib, "base64": base64, "struct": struct, "random": random,
-          "os": os, "tk": tk, "__file__": str(CCM_PY)}
+          "os": os, "tk": tk, "math": math, "__file__": str(CCM_PY)}
     exec(compile(code, str(CCM_PY), "exec"), ns)
 
     colors = {}

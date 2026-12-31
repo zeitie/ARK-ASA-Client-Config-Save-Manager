@@ -2549,8 +2549,12 @@ def _walk_phases(sprite, faces, fly=0):
     Land-Dinos: die Beine (Fuss-Kontakt-Gruppen in der unteren Zone)
     wechseln GEGENPHASIG ihre Scherung (bis 2px nach vorn/hinten,
     am Körperansatz ohne Sprung) - das gibt das klassische Trab-Bild.
-    Fliegende: die Flügelspitzen (hinter dem Körper, ab ~45% der Breite)
-    pendeln bis 3px vertikal - der Kopf bleibt dabei ruhig.
+    Fliegende: der Flügel (alles rechts der Schulter) schwingt als
+    Ganzes ±11 Grad um das Schultergelenk - linearer Versatz, an der
+    Spitze also rund 10 px; der Kopf bleibt ruhig.  Damit nichts
+    abgeschnitten wird, bekommen beide Phasen oben und unten Platz
+    (pad); die Füße bleiben die unterste belegte Zeile (ihr Versatz
+    ist dort null).
     Beide Phasen behalten die Palette.
     """
     h, w = len(sprite), len(sprite[0])
@@ -2562,19 +2566,21 @@ def _walk_phases(sprite, faces, fly=0):
         return tuple(phases)
 
     if fly:
-        root_x = round(w * 0.45)
-        amp = 3
+        root_x = round(w * 0.23)                 # Schultergelenk
+        amp = round(math.sin(math.radians(11)) * (w - 1 - root_x))
+        pad = amp
         phases = []
-        for sign in (0, 1):
+        for sign in (-1, 1):                     # -1: Aufschlag, +1: Abschlag
             rows = []
-            for y in range(h):
+            for y_m in range(h + 2 * pad):
                 row = bytearray(w)
                 for x in range(w):
-                    dy = (round(amp * (x - root_x) / max(1, w - 1 - root_x))
+                    dy = (round(sign * amp * (x - root_x)
+                                / max(1, w - 1 - root_x))
                           if x >= root_x else 0)
-                    sy = y - dy if sign else y + dy
-                    if 0 <= sy < h:
-                        row[x] = sprite[sy][x]
+                    y_s = y_m - pad - dy
+                    if 0 <= y_s < h:
+                        row[x] = sprite[y_s][x]
                 rows.append(bytes(row))
             phases.append(tuple(rows))
         return finish(phases)
@@ -2652,6 +2658,7 @@ def _dino_spec(name, sprite, faces, speed, frame_ms, zoom=1.25, fly=0):
     Jurassic-Szene-Vorlage (Langhals : Theropode = 2,7 : 1), deshalb
     laeuft der Theropode mit 0,8 statt 1,25.
     """
+    phase0 = _walk_phases(sprite, faces, fly)[0]
     return {
         "name": name,
         "frames": (sprite,),     # eine Phase (kein Phasenwechsel)
@@ -2660,16 +2667,17 @@ def _dino_spec(name, sprite, faces, speed, frame_ms, zoom=1.25, fly=0):
         "frame_ms": frame_ms,
         "fly": fly,              # > 0: Flughoehe ueber der Grundlinie in Pixel
         "zoom": zoom,
-        "w": round(len(sprite[0]) * zoom),
-        "h": round(len(sprite) * zoom),
-        "foot": round(max(i for i, r in enumerate(sprite) if any(r)) * zoom),
+        "w": round(len(phase0[0]) * zoom),
+        "h": round(len(phase0) * zoom),
+        "foot": round(max(i for i, r in enumerate(phase0) if any(r)) * zoom),
     }
 
 
 # Reihenfolge = Tempo (langsam -> schnell); Groessenverhaeltnis wie in der
 # Jurassic-Szene-Vorlage: Langhals : Theropode = 2,7 : 1 (Theropode 0,8).
 # Zwei Phasen je Dino, aus der Einzelzeichnung synthetisiert (Lauf: Beine
-# geschert, Flug: 1-2px Flattern); frame_ms = Dauer einer Phase.
+# geschert, Flug: Flügel schwingt ±11 Grad um die Schulter); frame_ms
+# = Dauer einer Phase.
 DINO_RUNNERS = (
     _dino_spec("Diplodocus", DIPLODOCUS_SPRITE, "right", speed=9, frame_ms=550),
     _dino_spec("Brachiosaurus", BRACHIO_SPRITE, "right", speed=11, frame_ms=550),
