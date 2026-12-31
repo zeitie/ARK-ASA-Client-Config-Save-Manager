@@ -25,7 +25,7 @@ OUT_FILE = os.path.join(ROOT, "assets", "baum_kachel.png")
 LANDSCAPE_FILE = os.path.join(ROOT, "assets", "landschaft_endlos.png")
 
 TREE_TARGET_H = 110   # Baumhoehe im Landschaftsquellbild (ueber dem Grasband)
-GAP_MIN, GAP_MAX = 0, 12   # kontinuierlicher Mix: kaum Luecken
+GAP_MIN, GAP_MAX = 4, 20   # kontinuierlicher Mix: kleine Luecken
 ROUNDS = 2            # Mischung: so viele Durchlaeufe durch die 9 Baeume
 SEED = 20261231       # fester Seed -> deterministisches Ergebnis
 
@@ -98,6 +98,37 @@ def write_png(path, w, h, rows):
     open(path, "wb").write(png)
 
 
+def strip_unrooted(px):
+    """Entfernt alle Pixel-Gruppen, die den Boden nicht beruehren.
+
+    Boden = unterste Zeile mit opaken Pixeln des Baums.  Uebrig bleiben
+    nur mit dem Boden verbundene Teile - freischwebende Ranken-Perlen,
+    abgerissene Kronen- und Ast-Fragmente (die beim Skalieren entstehen
+    koennen) werden transparent.  Alle Baeume stehen danach sicher mit
+    Wurzeln/unterem Stamm auf derselben Hoehe.
+    """
+    h, w = len(px), len(px[0])
+    bottom = next((y for y in range(h - 1, -1, -1)
+                   if any(p[3] > 40 for p in px[y])), h - 1)
+    seen = [[False] * w for _ in range(h)]
+    stack = []
+    for x in range(w):
+        if px[bottom][x][3] > 40:
+            seen[bottom][x] = True
+            stack.append((x, bottom))
+    while stack:
+        x, y = stack.pop()
+        for dy in (-1, 0, 1):
+            for dx in (-1, 0, 1):
+                nx, ny = x + dx, y + dy
+                if (0 <= nx < w and 0 <= ny < h and not seen[ny][nx]
+                        and px[ny][nx][3] > 40):
+                    seen[ny][nx] = True
+                    stack.append((nx, ny))
+    return [[p if seen[y][x] else (0, 0, 0, 0)
+             for x, p in enumerate(row)] for y, row in enumerate(px)]
+
+
 def scale_to_height(px, target_h):
     """RGBA-Pixelmatrix per Nearest Neighbour auf `target_h` skalieren."""
     h, w = len(px), len(px[0])
@@ -113,6 +144,7 @@ def main():
     trees = []
     for name in files:
         w, h, rows = load_png(os.path.join(SOURCE_DIR, name))
+        rows = strip_unrooted(rows)
         trees.append((name, scale_to_height(rows, TREE_TARGET_H)))
 
     # Mischung: zwei gemischte Durchlaeufe, kleine Luecken -> kontinuierlich

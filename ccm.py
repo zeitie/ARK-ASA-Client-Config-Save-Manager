@@ -2658,6 +2658,8 @@ except (OSError, ValueError, zlib.error, struct.error):
 # Faktor wie die Landschaft skaliert und als eigene Ebene darueber
 # gescrollt (Baumfuesse leicht unter der Grundlinie, im Gras).
 TREE_TILE_SPEED = 5.8      # Pixel pro Sekunde (wie frueher die Baumreihe)
+TREE_TILE_SINK = 3         # Stammfuss so viele Pixel unter der Grundlinie
+                           # (Wurzeln im Boden - alle Baeume auf einer Hoehe)
 try:
     TREE_TILE_PX = _load_png_px(os.path.join(
         os.path.dirname(os.path.abspath(__file__)),
@@ -2977,7 +2979,7 @@ class _DinoScene:
             self._bands = []
             return
         self._bands = [{"tag": "trees", "photo": photo,
-                        "w": len(tile[0]), "h": len(tile), "lift": 0,
+                        "w": len(tile[0]), "h": len(tile), "lift": -TREE_TILE_SINK,
                         "speed": TREE_TILE_SPEED, "x": 0.0, "items": []}]
 
     def _on_resize(self, event):
