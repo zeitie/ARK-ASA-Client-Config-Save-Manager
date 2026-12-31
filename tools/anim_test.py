@@ -609,7 +609,7 @@ class AnimTestApp:
             "",
             "# --- DINO_RUNNERS (ccm.py) – Basiswerte aus der Jurassic-Szene-Vorlage ---",
         ]
-        ccm_names = {"Brontosaurus", "Triceratops", "T-Rex", "Pteranodon"}
+        ccm_names = {sp["name"] for sp in NS["DINO_RUNNERS"]}
         for spec, tempo, anim in self.dino_vars:
             speed = spec["speed"] * tempo.get()
             if anim.get() > 0:

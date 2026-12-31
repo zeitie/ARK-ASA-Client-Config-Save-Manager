@@ -33,12 +33,12 @@ GROUPS = [
     ("Dinos (eine Phase, aus der Asset-Extraktion)", [
         ("TREX_SPRITE", "Theropode, dunkel (T-Rex)"),
         ("RAPTOR_SPRITE", "Raptor (Ornithomimus-artig, laufend)"),
-        ("TRICERATOPS_SPRITE", "Triceratops"),
+        ("PACHYRHINO_SPRITE", "Pachyrhinosaurus"),
         ("STEGO_SPRITE", "Stegosaurus"),
-        ("ANKYLOSAURUS_SPRITE", "Ankylosaurus"),
+        ("CARBONEMYS_SPRITE", "Carbonemys"),
         ("DIMETRODON_SPRITE", "Dimetrodon (Rueckensegel)"),
-        ("BRACHIO_SPRITE", "Brachiosaurus (gruen)"),
-        ("DIPLODOCUS_SPRITE", "Diplodocus (gross, langhalsig)"),
+        ("IGUANODON_SPRITE", "Iguanodon"),
+        ("BRONTOSAURUS_SPRITE", "Brontosaurus (gross, langhalsig)"),
         ("PTERA_SPRITE", "Pteranodon (fliegend)"),
     ]),
     ("Berge (Side-Scroller-Hintergrund, Unterkante = Grundlinie)", [

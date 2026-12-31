@@ -28,12 +28,12 @@ SRC_DIR = os.path.join(ROOT, "assets", "extracted")
 DINOS = [
     ("dino_spinosaurus.png", "SPINO_SPRITE", "left"),
     ("dino_raptor.png", "RAPTOR_SPRITE", "right"),
-    ("dino_triceratops.png", "TRICERATOPS_SPRITE", "left"),
+    ("dino_pachyrhino.png", "PACHYRHINO_SPRITE", "left"),
     ("dino_stegosaurus.png", "STEGO_SPRITE", "left"),
-    ("dino_ankylosaurus.png", "ANKYLOSAURUS_SPRITE", "left"),
+    ("dino_carbonemys.png", "CARBONEMYS_SPRITE", "left"),
     ("dino_dimetrodon.png", "DIMETRODON_SPRITE", "left"),
-    ("dino_brachiosaurus_gruen.png", "BRACHIO_SPRITE", "right"),
-    ("dino_diplodocus.png", "DIPLODOCUS_SPRITE", "right"),
+    ("dino_iguanodon.png", "IGUANODON_SPRITE", "right"),
+    ("dino_brontosaurus.png", "BRONTOSAURUS_SPRITE", "right"),
     ("dino_pteranodon.png", "PTERA_SPRITE", "left"),
 ]
 
@@ -112,12 +112,12 @@ def main():
     new_assign = {
         "SPINO_SPRITE": "Spinosaurus, schaut nach links",
         "RAPTOR_SPRITE": "Raptor, schaut nach rechts",
-        "TRICERATOPS_SPRITE": "Triceratops, schaut nach links",
+        "PACHYRHINO_SPRITE": "Pachyrhinosaurus, schaut nach links",
         "STEGO_SPRITE": "Stegosaurus, schaut nach links",
-        "ANKYLOSAURUS_SPRITE": "Ankylosaurus, schaut nach links",
+        "CARBONEMYS_SPRITE": "Carbonemys, schaut nach links",
         "DIMETRODON_SPRITE": "Dimetrodon, schaut nach links",
-        "BRACHIO_SPRITE": "Brachiosaurus (gruen), schaut nach rechts",
-        "DIPLODOCUS_SPRITE": "Diplodocus, schaut nach rechts",
+        "IGUANODON_SPRITE": "Iguanodon, schaut nach rechts",
+        "BRONTOSAURUS_SPRITE": "Brontosaurus, schaut nach rechts",
         "PTERA_SPRITE": "Pteranodon, schaut nach links",
     }
     out_lines = []
