@@ -40,6 +40,7 @@ GROUPS = [
         ("IGUANODON_SPRITE", "Iguanodon"),
         ("BRONTOSAURUS_SPRITE", "Brontosaurus (gross, langhalsig)"),
         ("PTERA_SPRITE", "Pteranodon (fliegend)"),
+        ("MAMMUT_SPRITE", "Mammut (Stosszaehne + Rueckenhaar)"),
     ]),
     ("Berge (Side-Scroller-Hintergrund, Unterkante = Grundlinie)", [
         ("BERG1_SPRITE", "Bergkette 1"),

@@ -30,7 +30,7 @@ Runs on **Windows and Linux**; backups are interchangeable between both systems.
 - **Live status** of ARK process (CPU load and RAM usage)
 - **Self-closing messages**: pure info messages disappear after 10 seconds automatically
 - **Single-instance protection**: only one CCM window runs at a time
-- **Animated header**: four scrolling layers (landscape, distant vegetation, tree band, foreground flora); nine dinos (brontosaurus, carbonemys, stegosaurus, dimetrodon, iguanodon, pachyrhinosaurus, spinosaurus, raptor) randomly run in from either side, pteranodon flies above them (speeds increase in that order, ptera fastest)
+- **Animated header**: four scrolling layers (landscape, distant vegetation, tree band, foreground flora); ten dinos (brontosaurus, mammoth, carbonemys, stegosaurus, dimetrodon, iguanodon, pachyrhinosaurus, spinosaurus, raptor) randomly run in from either side, pteranodon flies above them (speeds increase in that order, ptera fastest)
 
 ---
 
@@ -462,7 +462,7 @@ Läuft unter **Windows und Linux**, Sicherungen sind zwischen beiden Systemen au
 - **Live-Status** des ARK-Prozesses (CPU-Last und RAM-Bedarf)
 - **Selbstschließende Meldungen**: reine Infos verschwinden nach 10 Sekunden von selbst
 - **Single-Instance-Schutz**: es läuft immer nur ein CCM-Fenster
-- **Animierter Header**: vier scrollende Ebenen (Landschaft, Fernbegrünung, Baumreihe, Vordergrundflora); neun Dinos (Brontosaurus, Carbonemys, Stegosaurus, Dimetrodon, Iguanodon, Pachyrhinosaurus, Spinosaurus, Raptor) laufen zufällig von links oder rechts ein, der Pteranodon fliegt darüber (Tempo steigt in dieser Reihenfolge, Ptera am schnellsten)
+- **Animierter Header**: vier scrollende Ebenen (Landschaft, Fernbegrünung, Baumreihe, Vordergrundflora); zehn Dinos (Brontosaurus, Mammut, Carbonemys, Stegosaurus, Dimetrodon, Iguanodon, Pachyrhinosaurus, Spinosaurus, Raptor) laufen zufällig von links oder rechts ein, der Pteranodon fliegt darüber (Tempo steigt in dieser Reihenfolge, Ptera am schnellsten)
 
 ---
 

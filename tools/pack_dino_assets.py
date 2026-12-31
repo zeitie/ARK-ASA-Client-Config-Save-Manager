@@ -34,6 +34,7 @@ DINOS = [
     ("dino_dimetrodon.png", "DIMETRODON_SPRITE", "left"),
     ("dino_iguanodon.png", "IGUANODON_SPRITE", "right"),
     ("dino_brontosaurus.png", "BRONTOSAURUS_SPRITE", "right"),
+    ("dino_mammut.png", "MAMMUT_SPRITE", "left"),
     ("dino_pteranodon.png", "PTERA_SPRITE", "left"),
 ]
 
@@ -118,6 +119,7 @@ def main():
         "DIMETRODON_SPRITE": "Dimetrodon, schaut nach links",
         "IGUANODON_SPRITE": "Iguanodon, schaut nach rechts",
         "BRONTOSAURUS_SPRITE": "Brontosaurus, schaut nach rechts",
+        "MAMMUT_SPRITE": "Mammut, schaut nach links",
         "PTERA_SPRITE": "Pteranodon, schaut nach links",
     }
     out_lines = []

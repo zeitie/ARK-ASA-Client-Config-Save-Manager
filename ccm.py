@@ -78,9 +78,9 @@ Hinweis:
  │ AutoSave             │ Thread-sicher: Dialog wird über root.after(0, ...) im Haupt-Thread gezeigt (verhindert Tk-Crash aus dem Monitoring-Thread)      │
  ├──────────────────────┼─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
  │ Header-Animation     │ Vier scrollende Ebenen: Landschaft (3 px/s), Fernbegrünung (4,2 px/s), Baumreihe (5,8 px/s),                                    │
- │                      │ Vordergrundflora (9 px/s, vor den Dinos); neun Dinos laufen zufällig von links oder rechts                                       │
- │                      │ ein (Tempo: Brontosaurus < Carbonemys = Iguanodon < Stego = Dimetrodon < Pachyrhino <                                           │
- │                      │ Spino < Raptor < Ptera, Ptera fliegt auf Baumwipfelhöhe); je zwei Phasen                                                        │
+ │                      │ Vordergrundflora (9 px/s, vor den Dinos); zehn Dinos laufen zufällig von links oder rechts                                      │
+ │                      │ ein (Tempo: Brontosaurus < Mammut < Carbonemys = Iguanodon < Stego = Dimetrodon <                                               │
+ │                      │ Pachyrhino < Spino < Raptor < Ptera, Ptera fliegt auf Baumwipfelhöhe); je zwei Phasen                                           │
  │                      │ (Flügel schwingt); Grundlinie = Unterkante der Unterzeile (16 px Abstand)                                                       │
  ├──────────────────────┼─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
  │ Sprite-Daten         │ In ccm.py gepackt (3 Bit je Pixel + eigene RGB-Palette mit max. 7 Farben, zlib + Base85); PNG-Export/-Import                    │
@@ -2335,6 +2335,30 @@ _PACKED = {
             "w`D^Fbu}f#d6*@YA;U&DU@-maO&-<<!7dvRQE(iVvmETTSjBvkurxT6;bq>&W}O6X!)fMVd3"
             "%J)GtNl{|Cc$U1$(>fxKwwIKh8=vR-d<@K824J@&`8kDL(e;#TPp*Jx>7p#|&*Pje@1-=L<D"
             "vZDtyJ*q?d$*XQ40UE^T"),
+    "MAMMUT_SPRITE": (97, 69, "69472eae9d8d6544243c26194d3222643c255a3d27",
+            "c-n>5K}_3L7yw`=O;=!>x`EVbQV(6_luaV7)I+yZse0mJ(Hy7DD%rt6rN!k?f!Z+|j;pjz>^"
+            "C!-3hNHLOj<5xJRcUIhaF~0+np-RTaybznr16&C}wREy!UJ;BqdM_IT8N!zu*7+{W~1Ddqid"
+            "mS?(1_n1^ep|9Ayz<sosp_Z0|9Ag=v>u!*46>F*bf3kRo!OdVt6#KA~3bsZag81V-nVFe19q"
+            "$bs;`>S@ugN=zi4T1!p?t|#HS(&1FO^o3u`=Q)w!Cpf0)DtXQ`NfHSkclgq=dpQ$<t%Y_nj$"
+            "s#0B>b}jgAo<#o~2xuZd|<3hOZbqcSkGgLn<`mFG<mUy5cyUYHxmQ-o0p<nkU9>O||`Vq5Qy"
+            "6<vHLMNDktJqw0T8CF)$=!qCEI>Tj(T*uhcC!J=@nzNUTo7-o}RZCn|N!sjs8AbmQepBql`="
+            "|`0Q>8f(iAXOs>f7?-eMza{vGfX%Q#%atc^Up~K)2+LODhzSaT7a3%i;}sPRr2KkT-fXm@^C"
+            "W4v}eB4ShlrcWzcHfEw<Qq1BS^7%__E7YsRNS3~dnmnTBB8AG?u3|>mD<sBr`%h3{9Rr7k*z"
+            "^30?k%?B;u_&qu>Bmp7k)|nkmW&i6vm3@kBKg}ff!N1)Q4Kkp3my_F>Vo7tHm(xM>v^7I=nY"
+            "Zc$m{N38X7Y(87vV~tz<R`De*tB+v2&N3HB5W4?b8bNx+cvxl0qTxE3)>{EUaftQL{}A@}PY"
+            "!u#mFeaBSCyDf5~!~@%o6CMhiJLLXNlLvv-`kY43Bi(d!maIC|zU?Z*qZGvrhS;|BGj!L23p"
+            "LcS@Y6|I`;yZhiqG)oxfe(Vu{&#|lqzC(*CBtv%QQ0d=C^b_x+c=hSmOG+hv;Md7RQObi2sT"
+            "$ySz1zozZ2%#M>0zps0tT3HIz?1b+gAbA4IJIcqehyiRjcY^|4-fL;dgTti8Xp`;Fti2n6>{"
+            "dEYBXCdyPcveNcQqh*#wgl*$-#J(=!?s4AGPFVIWz8$2k8Wds#4TjZIU598cUQOA4niCIcN;"
+            "?;h4X%Q9hc3yb-FoZ(+-djOx;QD=<`v3jJ)$VOI93qU0W}E%ZYUZ^RbUQK4Vo*utBB&=^<ek"
+            "B_01u$JojeU2cG(oN=9^qq{R@q!^%*NhI%HB=w<}(=Oshv|w`P2nnj9#_urndd;+rXnsy7g&"
+            "`X09>-jc<y40vTfYR67*f5KrKpRc+B+gVGF6?yt|58f4@1)MB3-GWZ6Ae>i;h9-<{?2~IkjG"
+            "|t(OcU&GZ)$@23Z--&D6CUf7Fh^#XJjr9Yx|x;R`zi6C+HGE|X+hW~?p9I|Vp=iMsm12I6a8"
+            "L=!RFxOH;aUZqNNTn_x9We)%AfeR_v3WnIBXU_GL8P$AtLk<Gnhekvke329CV}eIqgg-FVSQ"
+            "Y21H=h7Kz|bynX?r|nh83BqK2Gq`-w-e44YC=vqL`vq;cI~?ekwZ5zB^aHI#v4g}O-Go6r1D"
+            "s{-*V;^dc5Yw+UI`XFAZqRVhhu1D_$6^D4SXFNdRIJ7sQP_>`>if93XLOs&jQ}yUbP@7|08p"
+            "=W~(yRqd-m)iiny{c%k#aXR)eI#*ET)ToTeqjbxtp47`rD@kHUso=W~Mo!hwExSN?Ow;uiyU"
+            "%SzX(h"),
     "PACHYRHINO_SPRITE": (82, 38, "8576577b6b536f61499b91765a4e3c7c745544392c",
             "c-muNAPiW18}Lah<}Sb^%i*QE1&_3Q)=_f@oU%;zf!ZdxEoX}AE_-x<fq`?vBu`bH|LD#T42"
             "l1L<p2YxkgCcgl{vFd-a?b!^Z)zz8B8v>-PPWDtKH4anTjIaDW1FSTRh9MPL)ToIg7k<g^K)"
@@ -2457,9 +2481,9 @@ def _sprite(name):
 # ---------------------------------------------------------
 # Dino-Sprites fuer die Kopfzeilen-Animation, je eine Phase, aus der
 # Asset-Extraktion (assets/extracted/, gepackt mit tools/pack_dino_assets.py):
-# Theropode 90 x 45, Iguanodon 102 x 50, Brontosaurus 153 x 79, Pachyrhino 82 x 38,
-# Stego 88 x 36, Raptor 50 x 27, Carbonemys 59 x 26, Dimetrodon 61 x 26,
-# Ptera 73 x 31 (Anzeige-Skalierung pro Dino, siehe DINO_RUNNERS)
+# Theropode 90 x 45, Iguanodon 102 x 50, Brontosaurus 153 x 79, Mammut 97 x 69,
+# Pachyrhino 82 x 38, Stego 88 x 36, Raptor 50 x 27, Carbonemys 59 x 26,
+# Dimetrodon 61 x 26, Ptera 73 x 31 (Anzeige-Skalierung pro Dino, siehe DINO_RUNNERS)
 # ---------------------------------------------------------
 SPINO_SPRITE = _sprite("SPINO_SPRITE")   # Spinosaurus, schaut nach links
 RAPTOR_SPRITE = _sprite("RAPTOR_SPRITE")   # Raptor, schaut nach rechts
@@ -2469,6 +2493,7 @@ CARBONEMYS_SPRITE = _sprite("CARBONEMYS_SPRITE")   # Carbonemys, schaut nach lin
 DIMETRODON_SPRITE = _sprite("DIMETRODON_SPRITE")   # Dimetrodon, schaut nach links
 IGUANODON_SPRITE = _sprite("IGUANODON_SPRITE")   # Iguanodon, schaut nach rechts
 BRONTOSAURUS_SPRITE = _sprite("BRONTOSAURUS_SPRITE")   # Brontosaurus, schaut nach rechts
+MAMMUT_SPRITE = _sprite("MAMMUT_SPRITE")   # Mammut, schaut nach links
 PTERA_SPRITE = _sprite("PTERA_SPRITE")   # Pteranodon, schaut nach links
 
 
@@ -2681,6 +2706,7 @@ def _dino_spec(name, sprite, faces, speed, frame_ms, zoom=1.25, fly=0):
 # = Dauer einer Phase.
 DINO_RUNNERS = (
     _dino_spec("Brontosaurus", BRONTOSAURUS_SPRITE, "right", speed=9, frame_ms=550),
+    _dino_spec("Mammut", MAMMUT_SPRITE, "left", speed=10, frame_ms=550, zoom=1.0),
     _dino_spec("Iguanodon", IGUANODON_SPRITE, "right", speed=11, frame_ms=550),
     _dino_spec("Carbonemys", CARBONEMYS_SPRITE, "left", speed=11, frame_ms=550),
     _dino_spec("Stegosaurus", STEGO_SPRITE, "left", speed=12, frame_ms=500),
