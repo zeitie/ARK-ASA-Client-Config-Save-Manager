@@ -51,6 +51,7 @@ def _load_ccm_anim():
 
     segment = png_pixels_src = color_assign = None
     helper_srcs = []
+    scene_cls_src = None
     runner_cls = None
     scene_attrs = {}
     for node in tree.body:
@@ -68,8 +69,11 @@ def _load_ccm_anim():
             elif node.name in ("_load_png_px", "_scale_to_width",
                                "_make_seamless"):
                 helper_srcs.append(node_lines(node))
-        elif isinstance(node, ast.ClassDef) and node.name == "_DinoRunner":
-            runner_cls = node
+        elif isinstance(node, ast.ClassDef):
+            if node.name == "_DinoRunner":
+                runner_cls = node
+            elif node.name == "_DinoScene":
+                scene_cls_src = node_lines(node)
         elif isinstance(node, ast.ClassDef) and node.name == "_DinoScene":
             for sub in node.body:
                 if isinstance(sub, ast.Assign) and len(sub.targets) == 1 \
@@ -85,11 +89,13 @@ def _load_ccm_anim():
 
     # Von der _PACKED-Zuweisung bis vor _DinoRunner: enthaelt _sprite,
     # Farbreiter, Dino-/Berg-/Baum-Sprites und die Band-Zusammenstellung.
+    # Danach die _DinoScene-Klasse (Landschafts-/Baumreihen-Aufbau).
     code = ("\n".join(helper_srcs) + "\n"
             + png_pixels_src + "\n"
-            + "".join(lines[segment.lineno - 1:runner_cls.lineno - 1]))
+            + "".join(lines[segment.lineno - 1:runner_cls.lineno - 1])
+            + "\n" + (scene_cls_src or ""))
     ns = {"zlib": zlib, "base64": base64, "struct": struct, "random": random,
-          "os": os, "__file__": str(CCM_PY)}
+          "os": os, "tk": tk, "__file__": str(CCM_PY)}
     exec(compile(code, str(CCM_PY), "exec"), ns)
 
     colors = {}
@@ -110,25 +116,11 @@ def _load_ccm_anim():
 CCM = _load_ccm_anim()
 NS = CCM["ns"]
 
-BERG_PANORAMA = NS["BERG_PANORAMA"]
-BERG_COLORS = NS["BERG_COLORS"]
-TREE_COLORS = NS["TREE_COLORS"]
-TREE_BACK_COLORS = NS["TREE_BACK_COLORS"]
 DINO_COLORS = NS["DINO_COLORS"]
-TREE_BAND = NS["TREE_BAND"]
-TREE_BACK_BAND = NS["TREE_BACK_BAND"]
-TREE_FRONT_BAND = NS["TREE_FRONT_BAND"]
-TREE_BAND_W, TREE_LIFT, TREE_SPEED = (
-    NS["TREE_BAND_W"], NS["TREE_LIFT"], NS["TREE_SPEED"])
-TREE_BACK_W, TREE_BACK_LIFT, TREE_BACK_SPEED = (
-    NS["TREE_BACK_W"], NS["TREE_BACK_LIFT"], NS["TREE_BACK_SPEED"])
-TREE_FRONT_W, TREE_FRONT_LIFT, TREE_FRONT_SPEED = (
-    NS["TREE_FRONT_W"], NS["TREE_FRONT_LIFT"], NS["TREE_FRONT_SPEED"])
-BG_SCALE, BG_GAP = NS["BG_SCALE"], NS["BG_GAP"]
-DINO_SCALE = None        # entfallen: Anzeige-Skalierung kommt aus DINO_RUNNERS (zoom)
 BG_SPEED = CCM["BG_SPEED"]
 BG_SUBSTEPS = CCM["BG_SUBSTEPS"]
 SPAWN_MIN_MS, SPAWN_MAX_MS = CCM["SPAWN_MIN_MS"], CCM["SPAWN_MAX_MS"]
+TREE_TILE_SPEED = NS["TREE_TILE_SPEED"]
 BG_COLOR = CCM["colors"].get("BG", "#141a17")
 BORDER_COLOR = CCM["colors"].get("BORDER", "#33403a")
 BG, TEXT, MUTED, PANEL = BG_COLOR, "#e6efe8", "#8fa196", "#1d2420"
@@ -211,14 +203,10 @@ def _load_dino_specs():
 
 
 def _scene_height(specs):
-    """Platz oberhalb der Grundlinie, den alle Ebenen brauchen."""
-    tree_h = max(len(s) for s, _ in TREE_BAND)
-    back_h = max(len(s) for s, _ in TREE_BACK_BAND)
-    front_h = max(len(s) for s, _ in TREE_FRONT_BAND)
-    bg_h = max(len(part) for part in BERG_PANORAMA) * BG_SCALE
-    return max(max(s["h"] for s in specs),
-               TREE_LIFT + tree_h, TREE_BACK_LIFT + back_h,
-               TREE_FRONT_LIFT + front_h, BG_GAP + bg_h)
+    """Platz oberhalb der Grundlinie: die Dinos dominieren; Landschaft und
+    Baumreihe skalieren sich an die Flaeche (siehe _DinoScene._build_bg)."""
+    return max(s["h"] for s in specs)
+
 
 
 # ---------------------------------------------------------
@@ -247,6 +235,7 @@ class TestScene:
     TICK_MS = 40
     MAX_RUNNERS = 5
     ENTRY_MARGIN = 70
+    BG_SUBSTEPS = BG_SUBSTEPS   # Zwischenbilder des Landschaftsscrolls (ccm.py)
 
     def __init__(self, parent, specs, width, height):
         self.w = width
@@ -264,22 +253,12 @@ class TestScene:
         self._bg_items = []
         self._bg_x = 0.0
         self._bg_fac = 1.0
-        self._bg_photos, self._bg_w, self._bg_h = self._build_bg()
         self._bg_k = -1
-
-        bands = []
-        for tag, band, width_, lift, colors, base in (
-                ("trees_back", TREE_BACK_BAND, TREE_BACK_W, TREE_BACK_LIFT,
-                 TREE_BACK_COLORS, TREE_BACK_SPEED),
-                ("trees", TREE_BAND, TREE_BAND_W, TREE_LIFT,
-                 TREE_COLORS, TREE_SPEED),
-                ("front", TREE_FRONT_BAND, TREE_FRONT_W, TREE_FRONT_LIFT,
-                 DINO_COLORS, TREE_FRONT_SPEED)):
-            photo, h = self._build_band(band, width_, colors)
-            bands.append({"tag": tag, "photo": photo, "w": width_, "h": h,
-                          "lift": lift, "speed": base, "fac": 1.0,
-                          "x": 0.0, "items": []})
-        self._bands = bands
+        self._bg_built = None
+        self._bands = []
+        self._refresh_bg()          # Landschaft + Baumreihe (Logik aus ccm.py)
+        for band in self._bands:
+            band.setdefault("fac", 1.0)   # Tempo-Regler
 
         self._build_photos()
         self.canvas.bind("<Configure>", self._on_resize)
@@ -305,43 +284,7 @@ class TestScene:
                 variants[direction] = (photo,)
             spec["photos"] = variants
 
-    def _build_bg(self):
-        """Bergpanorama (2x) mit vorgerenderten Zwischenbildern."""
-        h = max(len(part) for part in BERG_PANORAMA)
-        width = sum(len(part[0]) for part in BERG_PANORAMA)
-        px = [[(0, 0, 0, 0)] * width for _ in range(h)]
-        x0 = 0
-        for part in BERG_PANORAMA:
-            pad = h - len(part)
-            palette = NS["_palette_for"](part, BERG_COLORS)
-            for y, row in enumerate(part):
-                for x, index in enumerate(row):
-                    if index < len(palette):
-                        px[pad + y][x0 + x] = palette[index]
-        px = NS["_scale_pixels"](px, BG_SCALE)
-        photos = [tk.PhotoImage(data=NS["_png_pixels"](
-            NS["_shift_columns"](px, k / BG_SUBSTEPS)))
-            for k in range(BG_SUBSTEPS)]
-        return photos, len(px[0]), len(px)
-
-    def _build_band(self, band, width, colors):
-        """Vegetationsreihe als ein Bild (unterkantenbuendig)."""
-        h = max(len(sprite) for sprite, _ in band)
-        px = [[(0, 0, 0, 0)] * width for _ in range(h)]
-        for sprite, x0 in band:
-            pad = h - len(sprite)
-            palette = NS["_palette_for"](sprite, colors)
-            for y, row in enumerate(sprite):
-                for x, index in enumerate(row):
-                    if 0 < index < len(palette):
-                        px[pad + y][(x0 + x) % width] = palette[index]
-        return tk.PhotoImage(data=NS["_png_pixels"](px)), h
-
     # -- Layout -------------------------------------------------------
-    @property
-    def _bg_y(self):
-        return max(0, self.ground_y - BG_GAP - self._bg_h)
-
     def _band_top(self, band):
         return self.ground_y - band["lift"] + 1 - band["h"]
 
@@ -387,6 +330,7 @@ class TestScene:
 
     def _on_resize(self, event):
         self.w = max(40, event.width)
+        self._refresh_bg()
         self._draw_ground()
         self._layout_bg()
         self._layout_bands()
@@ -408,7 +352,7 @@ class TestScene:
     def _scroll_band(self, band, dt):
         if not band["items"]:
             return
-        band["x"] = (band["x"] + band["speed"] * band["fac"] * dt) % band["w"]
+        band["x"] = (band["x"] + band["speed"] * band.get("fac", 1.0) * dt) % band["w"]
         x0 = round(band["x"])
         top = self._band_top(band)
         for i, item in enumerate(band["items"]):
@@ -522,22 +466,28 @@ class TestScene:
 
 
 # ---------------------------------------------------------
+# Hintergruende aus ccm.py: Landschaft + Baumreihe uebernehmen
+# (_build_bg/_build_tree_band/_refresh_bg/_bg_y werden gebunden,
+# die alten Berg-/Vegetationsbänder der Testumgebung sind entfallen)
+# ---------------------------------------------------------
+for _m in ("_build_bg", "_build_tree_band", "_refresh_bg", "_bg_y", "_fly"):
+    setattr(TestScene, _m, getattr(NS["_DinoScene"], _m))
+
+
+# ---------------------------------------------------------
 # UI
 # ---------------------------------------------------------
 class AnimTestApp:
     # (Anzeige, Band-Tag, ccm-Konstante, Basiswert)
     LAYERS = (
-        ("Bergpanorama", None, "BG_SPEED", BG_SPEED),
-        ("Vegetation hinten", "trees_back", "TREE_BACK_SPEED",
-         TREE_BACK_SPEED),
-        ("Vegetation mittlere Reihe", "trees", "TREE_SPEED", TREE_SPEED),
-        ("Vordergrundflora", "front", "TREE_FRONT_SPEED", TREE_FRONT_SPEED),
+        ("Landschaft", None, "BG_SPEED", BG_SPEED),
+        ("Baumreihe", "trees", "TREE_TILE_SPEED", TREE_TILE_SPEED),
     )
 
     def __init__(self, root):
         self.root = root
         self.specs = _load_dino_specs()
-        root.title("ARK CCM – Animationsteststand (Dino-Shapes 2× + Hintergründe)")
+        root.title("ARK CCM – Animationsteststand (Dinos + Hintergründe aus ccm.py)")
         root.configure(bg=BG)
 
         self.scene = None
@@ -736,9 +686,8 @@ class AnimTestApp:
             "# * Tempo-/Anim-Regler auf 0 friert Bewegung bzw. Phase ein",
             "#   (nur zum Prüfen gedacht, nicht nach ccm.py übernehmen).",
             "# * Dino-Tempo in ccm.py: int (px/s), Animzeit: int (ms).",
-            "# * BG_SPEED ist Klassenattribut von _DinoScene.",
-            "# * Neuer Dino STEGO: Sprites in ccm.py einpacken und in",
-            "#   DINO_RUNNERS aufnehmen, Reihenfolge nach Tempo sortiert.",
+            "# * BG_SPEED ist Klassenattribut von _DinoScene (Landschaft),",
+            "#   TREE_TILE_SPEED die Konstante für die Baumreihe.",
         ]
         return "\n".join(lines)
 
