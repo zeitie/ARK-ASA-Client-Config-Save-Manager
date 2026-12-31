@@ -2819,6 +2819,24 @@ try:
 except (OSError, ValueError, zlib.error, struct.error):
     TREE_TILE_PX = None    # Kachel fehlt oder unlesbar: Ebene entfaellt
 
+# Fern- und Vordergrundkacheln (Werkzeug: tools/make_vegetation_tiles.py):
+# kleine Pflanzen/Felsen (ferne Ebene, zwischen Landschaft und Baumreihe)
+# bzw. groessere Pflanzen (Vordergrund, vor den Dinos) im Quellmassstab
+# des Landschaftsbilds - werden mit demselben Faktor skaliert.
+BG_FAR_TILE_SPEED = 4.2    # Pixel pro Sekunde (zwischen Landschaft und Baumreihe)
+BG_FAR_TILE_LIFT = 0       # Unterkante 1 Pixel unter der Grundlinie
+FRONT_TILE_SPEED = 9.0     # naeher als die Dinos -> schneller
+FRONT_TILE_SINK = 5        # Unterkante so viele Pixel unter der Grundlinie
+                           # (Basis der Pflanzen im Boden)
+for _veg_name, _veg_var in (("hintergrund_kachel.png", "BG_FAR_TILE_PX"),
+                            ("vordergrund_kachel.png", "FRONT_TILE_PX")):
+    try:
+        globals()[_veg_var] = _load_png_px(os.path.join(
+                os.path.dirname(os.path.abspath(__file__)),
+                "assets", _veg_name))
+    except (OSError, ValueError, zlib.error, struct.error):
+        globals()[_veg_var] = None    # Kachel fehlt: Ebene entfaellt
+
 
 
 class _DinoRunner:
@@ -2888,7 +2906,7 @@ class _DinoScene:
         self._bg_x = 0.0
         self._bg_built = None         # (Flaechenbreite, Grundlinie) des Aufbaus
         self._bg_k = -1               # aktuell gezeigtes Zwischenbild
-        self._bands = []              # Baumreihe (baut _refresh_bg auf)
+        self._bands = []              # Vegetationsreihen: fern, Baumreihe, Vordergrund
         self._refresh_bg()            # baut Hintergrund + Baumreihe auf
         self.spawn_clock = 250        # erster Dino kommt gleich
         self.photos = self._build_photos()
@@ -3057,7 +3075,7 @@ class _DinoScene:
     def _restack(self):
         """Ebenen von hinten nach vorn: Berge, Reihen, Linie, Dinos, Vordergrund."""
         self.canvas.tag_lower("bg")
-        self.canvas.tag_raise("trees_back")
+        self.canvas.tag_raise("bg_far")
         self.canvas.tag_raise("trees")
         self.canvas.tag_raise("ground")
         self.canvas.tag_raise("dino")
@@ -3112,6 +3130,7 @@ class _DinoScene:
             self._bg_photos, self._bg_w, self._bg_h = self._build_bg()
             self._bg_built = key
             self._build_tree_band()
+            self._build_veg_bands()
 
     def _build_tree_band(self):
         """Baumkachel mit dem Massstab der Landschaft skalieren + Ebene setzen.
@@ -3136,6 +3155,31 @@ class _DinoScene:
         self._bands = [{"tag": "trees", "photo": photo,
                         "w": len(tile[0]), "h": len(tile), "lift": -TREE_TILE_SINK,
                         "speed": TREE_TILE_SPEED, "x": 0.0, "items": []}]
+
+    def _build_veg_bands(self):
+        """Fern- und Vordergrund-Ebene aus den Vegetationskacheln aufbauen.
+
+        Beide folgen dem Landschaftsmassstab (self._bg_s): die ferne Ebene
+        (kleine Pflanzen/Felsen) liegt zwischen Landschaft und Baumreihe,
+        die Vordergrund-Ebene (groessere Pflanzen) vor den Dinos, mit der
+        Unterkante im Boden.  Fehlt eine Kachel, entfaellt ihre Ebene.
+        """
+        bands = []
+        for tile_px, tag, speed, lift in (
+                (BG_FAR_TILE_PX, "bg_far", BG_FAR_TILE_SPEED, BG_FAR_TILE_LIFT),
+                (FRONT_TILE_PX, "front", FRONT_TILE_SPEED, -FRONT_TILE_SINK)):
+            if not tile_px or not self._bg_s:
+                continue
+            scaled = _scale_to_width(
+                tile_px, max(8, round(len(tile_px[0]) * self._bg_s)))
+            try:
+                photo = tk.PhotoImage(data=_png_pixels(scaled))
+            except tk.TclError:
+                continue
+            bands.append({"tag": tag, "photo": photo, "w": len(scaled[0]),
+                          "h": len(scaled), "lift": lift, "speed": speed,
+                          "x": 0.0, "items": []})
+        self._bands = [bands[0]] + self._bands + bands[1:]
 
     def _on_resize(self, event):
         self.w = max(40, event.width)
