@@ -30,36 +30,39 @@ DEFAULT_DST = os.path.join(ROOT, "tmp", "assets_4bit")
 ALPHA_DROP = 40          # darunter: Pixel gilt als transparent
 AREA_MIN = 6             # kleinere Restflecken werden verworfen
 INSIDE_MARGIN = 3        # Insel nur, wenn so weit im Traeger-BBox innen
+ISLAND_MAX_AREA = 20     # Inseln (Augen/Nasenloecher) hoechstens so gross
 NAMES = {                 # Kennung je Extraktions-Reihenfolge (oben-links zuerst)
     "asset_01": "kaktus_saeule",
     "asset_02": "dino_brachiosaurus_gruen",
     "asset_03": "dino_trex",
     "asset_04": "bluete_orange",
     "asset_05": "dino_plesiosaurier",
-    "asset_06": "hecke",
+    "asset_06": "blumenbeet",
     "asset_07": "strauch_spitz",
-    "asset_08": "palme_hoch",
-    "asset_09": "gras_bueschel",
+    "asset_08": "dino_dimetrodon",
+    "asset_09": "palme_hoch",
     "asset_10": "farn",
-    "asset_11": "dino_ankylosaurus",
-    "asset_12": "palme_schmal",
-    "asset_13": "felsen_moos",
-    "asset_14": "dino_pteranodon",
-    "asset_15": "dino_diplodocus",
-    "asset_16": "strauch_rund",
-    "asset_17": "baumstumpf",
-    "asset_18": "dino_mosasaurus",
-    "asset_19": "felsen_moos_klein",
-    "asset_20": "baum_laube",
-    "asset_21": "kaktus_klein",
-    "asset_22": "dino_triceratops",
-    "asset_23": "baum_bluete",
-    "asset_24": "mammut",
-    "asset_25": "felsen_hell",
-    "asset_26": "binsen",
-    "asset_27": "dino_stegosaurus",
-    "asset_28": "dino_raptor",
-    "asset_29": "steine_klein",
+    "asset_11": "gras_eier",
+    "asset_12": "dino_ankylosaurus",
+    "asset_13": "palme_schmal",
+    "asset_14": "felsen_moos",
+    "asset_15": "dino_pteranodon",
+    "asset_16": "dino_diplodocus",
+    "asset_17": "strauch_rund",
+    "asset_18": "baumstumpf",
+    "asset_19": "dino_mosasaurus",
+    "asset_20": "felsen_moos_klein",
+    "asset_21": "baum_laube",
+    "asset_22": "kaktus_klein",
+    "asset_23": "dino_triceratops",
+    "asset_24": "baum_fels",
+    "asset_25": "mammut",
+    "asset_26": "bluete_rosa",
+    "asset_27": "felsen_hell",
+    "asset_28": "binsen",
+    "asset_29": "dino_stegosaurus",
+    "asset_30": "dino_raptor",
+    "asset_31": "steine_klein",
 }
 
 
@@ -188,9 +191,9 @@ def merge(components_):
                 ra, rb = roots[a], roots[b]
                 if find(ra) == find(rb):
                     continue
-                if inside(boxes[ra], boxes[rb]):
+                if inside(boxes[ra], boxes[rb], len(components_[ra][0])):
                     groups[ra] = rb
-                elif inside(boxes[rb], boxes[ra]):
+                elif inside(boxes[rb], boxes[ra], len(components_[rb][0])):
                     groups[rb] = ra
                 else:
                     continue
@@ -212,13 +215,15 @@ def merge(components_):
     return assets
 
 
-def inside(a, b):
-    """BBox a vollstaendig IN BBox b - mit INSIDE_MARGIN Abstand zum Rand.
+def inside(a, b, area_a):
+    """BBox a vollstaendig IN BBox b - mit INSIDE_MARGIN Abstand zum Rand
+    und nur fuer Winzling-Fragmente (ISLAND_MAX_AREA: Augen, Nasenloecher).
 
-    Nur wirklich umschlossene Teile (Augen, Nasenloecher) gelten als
-    Insel; kleine Nachbar-Assets (Kakteen, Blumen), die am BBox-Rand
-    eines grossen Assets stehen, bleiben eigenstaendig.
+    Echte Nachbar-Assets (kleine Dinos, Kakteen, Blumen) im BBox-Bereich
+    eines grossen Assets bleiben eigenstaendig.
     """
+    if area_a > ISLAND_MAX_AREA:
+        return False
     ax0, ay0, ax1, ay1 = a
     bx0, by0, bx1, by1 = b
     return (ax0 >= bx0 + INSIDE_MARGIN and ax1 <= bx1 - INSIDE_MARGIN
@@ -228,17 +233,41 @@ def inside(a, b):
 # ---------------------------------------------------------
 # Quantisierung auf max. 7 Farben + Transparenz
 # ---------------------------------------------------------
+def unmix_white(px, pixels):
+    """Kanten-Pixel von Weiss un-mischen (Vorlage war auf Weiss gerastert).
+
+    Teiltransparente Rand-Pixel sind Mischungen aus Asset-Farbe und
+    weissem Hintergrund: beobachtet = farbe * f + 255 * (1 - f).  Die
+    echte Farbe ist daher (beobachtet - (1 - f) * 255) / f.  Ohne das
+    bleiben an Konturen helle statt dunkler Pixel.
+    """
+    out = []
+    for x, y in pixels:
+        r, g, b, a = px[y][x]
+        if a <= ALPHA_DROP:
+            continue
+        if a < 250:
+            f = a / 255.0
+            lim = 255.0 * (1.0 - f)
+            r = round(max(0.0, min(255.0, (r - lim) / f)))
+            g = round(max(0.0, min(255.0, (g - lim) / f)))
+            b = round(max(0.0, min(255.0, (b - lim) / f)))
+        out.append((x, y, (r, g, b)))
+    return out
+
+
 def quantize(pixels, px, origin):
     """Farben quantisieren: hoechstens 7 Cluster (Lloyd-Iterationen).
 
     `pixels` enthaelt absolute Bild-Koordinaten; das Ergebnis ist auf
-    `origin` (BBox-Oberecke) relativiert.  Antialiasing-Kanten erzeugen
-    tausende Einzelfarben - deshalb werden diese ab einer Grenze grob
-    gerastert, damit die Cluster-Bildung schnell bleibt.
+    `origin` (BBox-Oberecke) relativiert und um 1 verschoben: PNG-Index 0
+    ist transparent, die Palette beginnt bei Index 1.  Antialiasing-Kanten
+    erzeugen tausende Einzelfarben - deshalb werden diese ab einer Grenze
+    grob gerastert, damit die Cluster-Bildung schnell bleibt.
     """
     x_off, y_off = origin
-    counts = Counter(px[y][x][:3] for x, y in pixels
-                     if px[y][x][3] > ALPHA_DROP)
+    colored = unmix_white(px, pixels)
+    counts = Counter(c for _, _, c in colored)
     if len(counts) > 400:                     # grobes Raster (8er-Stufen)
         snapped = Counter()
         for (r, g, b), n in counts.items():
@@ -271,8 +300,8 @@ def quantize(pixels, px, origin):
                    key=lambda k: sum((palette[k][t] - color[t]) ** 2
                                      for t in range(3)))
 
-    indexed = [(x - x_off, y - y_off, nearest(px[y][x][:3]))
-               for x, y in pixels if px[y][x][3] > ALPHA_DROP]
+    indexed = [(x - x_off, y - y_off, nearest(c) + 1)   # 0 = transparent
+               for x, y, c in colored]
     return palette, indexed
 
 
