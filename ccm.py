@@ -7437,7 +7437,7 @@ except (KeyError, OSError, ValueError, zlib.error, struct.error):
 # 9 Baeume in Quellmassstab des Landschaftsbilds - wird mit demselben
 # Faktor wie die Landschaft skaliert und als eigene Ebene darueber
 # gescrollt (Baumfuesse leicht unter der Grundlinie, im Gras).
-TREE_TILE_SPEED = 5.8      # Pixel pro Sekunde (wie frueher die Baumreihe)
+TREE_TILE_SPEED = 4.8      # Pixel pro Sekunde (wie frueher die Baumreihe)
 TREE_TILE_SINK = 3         # Stammfuss so viele Pixel unter der Grundlinie
                            # (Wurzeln im Boden - alle Baeume auf einer Hoehe)
 try:
@@ -7449,7 +7449,7 @@ except (KeyError, OSError, ValueError, zlib.error, struct.error):
 # kleine Pflanzen/Felsen (ferne Ebene, zwischen Landschaft und Baumreihe)
 # bzw. groessere Pflanzen (Vordergrund, vor den Dinos) im Quellmassstab
 # des Landschaftsbilds - werden mit demselben Faktor skaliert.
-BG_FAR_TILE_SPEED = 4.2    # Pixel pro Sekunde (zwischen Landschaft und Baumreihe)
+BG_FAR_TILE_SPEED = 3.9    # Pixel pro Sekunde (zwischen Landschaft und Baumreihe)
 BG_FAR_TILE_LIFT = 0       # Unterkante 1 Pixel unter der Grundlinie
 FRONT_TILE_SPEED = 9.0     # naeher als die Dinos -> schneller
 FRONT_TILE_SINK = 5        # Unterkante so viele Pixel unter der Grundlinie
