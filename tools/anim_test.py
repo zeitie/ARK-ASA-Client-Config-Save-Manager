@@ -69,7 +69,7 @@ def _load_ccm_anim():
             if node.name == "_png_pixels":
                 png_pixels_src = node_lines(node)
             elif node.name in ("_load_png_px", "_scale_to_width",
-                               "_make_seamless"):
+                               "_make_seamless", "_png_decode"):
                 helper_srcs.append(node_lines(node))
         elif isinstance(node, ast.ClassDef):
             if node.name == "_DinoRunner":
@@ -98,6 +98,14 @@ def _load_ccm_anim():
             + "\n" + (scene_cls_src or ""))
     ns = {"zlib": zlib, "base64": base64, "struct": struct, "random": random,
           "os": os, "tk": tk, "math": math, "__file__": str(CCM_PY)}
+    # Die eingebetteten Kacheln muessen vor dem Ausfuehren der
+    # Landschafts-Ladung im extrahierten Abschnitt bereitstehen.
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and any(
+                isinstance(target, ast.Name) and target.id == "ASSET_PNG"
+                for target in node.targets):
+            ns["ASSET_PNG"] = ast.literal_eval(node.value)
+            break
     exec(compile(code, str(CCM_PY), "exec"), ns)
 
     colors = {}

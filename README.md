@@ -356,11 +356,16 @@ does not block a new start.
 
 ### Header Graphics and Development
 
-The animated header uses nine dinosaur types and several scrolling layers
+The animated header uses ten dinosaur types and several scrolling layers
 (landscape, distant vegetation, tree band, foreground flora). Sprite
 data is embedded in `ccm.py` as 3-bit palette indices: index 0 is transparent and
 indices 1–7 reference up to seven RGB colors in each shape's own palette. Rows are
 packed MSB-first with byte padding, then compressed with zlib and Base85.
+
+The four background tiles are also embedded as Base85-encoded PNGs in `ASSET_PNG`.
+For normal operation only `ccm.py` and `ccm.ini` are required; `assets/` contains
+the source files for the development tools. After changing a tile, refresh the
+embedded copy with `python3 tools/embed_assets.py`.
 
 #### Sprite PNG Tools
 
@@ -372,6 +377,7 @@ The sprite tools require Pillow; the application itself does not.
 | `tools/pack_sprites.py` | Pack sprite rows back into the embedded 3-bit/Base85 form |
 | `tools/extract_assets.py` | Extract assets from a sprite sheet as 4-bit PNGs (7 colors + transparency) |
 | `tools/pack_dino_assets.py` | Pack the extracted dinos from `assets/extracted/` into `ccm.py` |
+| `tools/embed_assets.py` | Embed the four background PNG tiles into `ccm.py` |
 | `tools/make_tree_tile.py` | Build the tree-band tile from the 9 trees |
 | `tools/make_vegetation_tiles.py` | Build distant/foreground vegetation tiles from the 4-bit plants/rocks |
 | `tools/gen_trees.py` | Generate vegetation shapes/code |
@@ -808,12 +814,17 @@ laufende Instanz blockiert keinen Neustart.
 
 ## Header-Grafiken und Entwicklung
 
-Der animierte Header verwendet neun Dinosaurierarten und mehrere scrollende Ebenen
+Der animierte Header verwendet zehn Dinosaurierarten und mehrere scrollende Ebenen
 (Landschaft, ferne Begrünung, Baumreihe, Vordergrundflora).
 Die Sprite-Daten liegen in `ccm.py` als 3-Bit-Palettenindizes vor: Index 0 ist
 transparent, die Indizes 1–7 verweisen auf bis zu sieben RGB-Farben in der jeweiligen
 Shape-Palette. Zeilen werden MSB-first mit Byte-Padding gepackt und anschließend
 mit zlib und Base85 komprimiert.
+
+Die vier Hintergrund-Kacheln sind ebenfalls als Base85-kodierte PNGs in `ASSET_PNG`
+eingebettet. Für den normalen Betrieb werden nur `ccm.py` und `ccm.ini` benötigt;
+`assets/` enthält die Quelldateien für die Entwicklungswerkzeuge. Nach Änderungen
+an einer Kachel aktualisiert `python3 tools/embed_assets.py` die eingebettete Kopie.
 
 ### Sprite-PNG-Werkzeuge
 
@@ -825,6 +836,7 @@ Die Sprite-Werkzeuge benötigen Pillow, die Anwendung selbst nicht.
 | `tools/pack_sprites.py` | Sprite-Zeilen zurück in die eingebettete 3-Bit-/Base85-Form packen |
 | `tools/extract_assets.py` | Assets aus einem Sprite-Sheet als 4-Bit-PNGs extrahieren (7 Farben + Transparenz) |
 | `tools/pack_dino_assets.py` | Die extrahierten Dinos aus `assets/extracted/` in `ccm.py` packen |
+| `tools/embed_assets.py` | Die vier Hintergrund-PNG-Kacheln in `ccm.py` einbetten |
 | `tools/make_tree_tile.py` | Baumreihen-Kachel aus den 9 Bäumen erzeugen |
 | `tools/make_vegetation_tiles.py` | Fern-/Vordergrund-Kacheln aus den 4-Bit-Pflanzen/Felsen erzeugen |
 | `tools/gen_trees.py` | Vegetationsformen/Code erzeugen |
