@@ -2941,6 +2941,8 @@ class _DinoScene:
         self._bg_x = 0.0
         self._bg_built = None         # (Flaechenbreite, Grundlinie) des Aufbaus
         self._bg_k = -1               # aktuell gezeigtes Zwischenbild
+        self._bg_photos = []          # leer, bis _refresh_bg Landschaft findet
+        self._bg_w = self._bg_h = 0
         self._bands = []              # Vegetationsreihen: fern, Baumreihe, Vordergrund
         self._refresh_bg()            # baut Hintergrund + Baumreihe auf
         self.spawn_clock = 250        # erster Dino kommt gleich
